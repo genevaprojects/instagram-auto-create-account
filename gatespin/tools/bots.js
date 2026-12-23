@@ -1,6 +1,6 @@
 // Plays many runs with bots of different skill to check balance.
 // Usage: node tools/bots.js [runs] [only scenarios matching this]
-require('../js/data.js'); require('../js/core.js'); require('../js/battle.js');
+require('../js/data.js'); require('../js/world.js'); require('../js/core.js'); require('../js/battle.js');
 const { core: C, battle: B, FORMS, FAMS, RELICS, FAM } = MM;
 
 // Best tiles to hold: the pair (or single wild pair) most likely to finish a line.
@@ -62,15 +62,24 @@ function pickReward(run, skill) {
   const val = x => x.t === 'relic' ? RELICS[x.id].r * 2 + (RELICS[x.id].m.dmg || RELICS[x.id].m.hands || RELICS[x.id].m.holds ? 2 : 0) + C.rnd(run) : x.t === 'cut' || x.t === 'swap' ? 3.4 : x.t === 'add' ? (x.add.wild ? 4.2 : x.add.coin ? 1.5 : 1 + Math.max(...Object.keys(x.add).map(k => run.deck[k] / 4))) : x.t === 'fix' ? (run.hp < 10 ? 6 : .5) : x.t === 'hero' ? (FORMS[x.f].star > 1 ? 4.5 : 1.8) : 2;
   return o.map((x, i) => [val(x), i]).sort((a, b) => b[0] - a[0])[0][1];
 }
+// Casual players take any door; careful ones weigh health, coins and strength.
+function pickDoor(run, skill) {
+  if (!skill) return C.ri(run, run.doors.length);
+  const v = { quiet: run.hp < 10 ? 6 : 1, imps: 2.5, elite: run.hp > 9 ? 4 : 0, odd: 3, gym: 3.2, hollow: run.hp > 14 ? 3.6 : 0 };
+  return run.doors.map((k, i) => [v[k], i]).sort((a, b) => b[0] - a[0])[0][1];
+}
+function pickAnswer(run) { const ok = MM.EVENTS[run.tale].o.map((o, i) => C.canAnswer(run, o) ? i : -1).filter(i => i >= 0); return ok.length ? ok[C.ri(run, ok.length)] : 0; }
 function play(o, skill) {
-  const run = C.newRun(o); let secs = 0;
+  const run = C.newRun({ pal: 'wren', ...o }); let secs = 0;
   for (let g = 0; g < 200 && run.phase !== 'over'; g++) {
     if (run.phase === 'reward' && run.raise) { const best = skill ? run.raise.findIndex(k => MM.MONS[k].boss) : 0; C.takeShade(run, best < 0 ? (run.raise.findIndex(k => run.shades.some(s => s.k === k)) + 1 || 1) - 1 : best); continue; }
     if (run.phase === 'reward' && run.picks) { C.takeSkill(run, C.ri(run, run.skillOpts.length)); continue; }
+    if (run.phase === 'reward' && run.doors) { C.enter(run, pickDoor(run, skill)); continue; }
+    if (run.phase === 'reward' && run.tale) { C.answer(run, pickAnswer(run)); continue; }
     if (run.phase === 'reward') { C.choose(run, pickReward(run, skill)); continue; }
     spins(run, skill, skill && run.wave > 2 ? Math.min(100, run.wave * 12) : 0); tidy(run, skill);
     const b = B.start(run); let n = 0;
-    while (!b.done && n++ < 30 * 240) { if (run.ult >= 100 && (skill ? b.mons.length > 3 || b.mons.some(g => g.boss && g.y > 30) : n % 90 === 0)) B.overdrive(b); B.step(b); b.fx.length = 0; }
+    while (!b.done && n++ < 30 * 240) { if (run.ult >= 100 && (skill ? b.mons.length > 3 || b.mons.some(g => g.boss && g.y > 30) : n % 90 === 0)) B.overdrive(b); if (run.pw >= 100 && (skill ? b.mons.length > 2 : n % 90 === 0)) B.partner(b); B.step(b); b.fx.length = 0; }
     secs += b.t; run.ev.length = 0;
     C.endWave(run, b.done || { win: false });
     if (process.env.V) console.log(run.wave, run.hp, run.coins, b.t.toFixed(0), run.board.map(u => u ? u.f + (u.lv ? '+' + u.lv : '') : '-').join(' '));

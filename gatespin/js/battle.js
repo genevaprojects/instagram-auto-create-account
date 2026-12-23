@@ -13,8 +13,8 @@ function growth(w) { return (1 + (w - 1) * .2) * Math.pow(1.195, w - 1) * (w > 2
 function plan(run, B) {
   const w = run.wave, kind = C.waveKind(run), S = STAGES[run.stage];
   const list = [];
-  let budget = (3.6 + w * 1.12) * (kind === 'elite' ? 1.12 : kind === 'boss' ? .55 : 1);
-  budget = Math.min(budget, 34);
+  let budget = (3.6 + w * 1.12) * (kind === 'elite' ? 1.12 : kind === 'boss' ? .55 : 1) * (run.door === 'hollow' ? 1.25 : 1);
+  budget = Math.min(budget, run.door === 'hollow' ? 40 : 34);
   const tbl = {};
   for (const k in MONS) { const g = MONS[k]; if (!g.boss && w + run.stage >= g.from) tbl[k] = g.w * (S.like.includes(k) ? 2 : 1); }
   // Each wave leans on one mon, so waves feel different from each other.
@@ -26,6 +26,7 @@ function plan(run, B) {
     budget -= c; list.push({ k });
     if (k === 'slime' && C.rnd(B) < .5) list.push({ k });
   }
+  if (run.door === 'imps') for (let i = 0; i < 3; i++) list.splice(1 + i * 2, 0, { k: 'thief' });
   if (kind === 'elite') { const pool = Object.keys(tbl).filter(k => MONS[k].c > 1.4 && !MONS[k].thief); for (let i = 0; i < 1 + Math.floor(w / 10); i++) list.splice(2 + i * 3, 0, { k: C.pick(B, pool), elite: 1 }); }
   const span = 9 + Math.min(9, w * .5);
   list.forEach((e, i) => { e.t = 0.4 + span * (i / Math.max(1, list.length)) + C.rnd(B) * .7; });
@@ -115,7 +116,7 @@ function die(B, g, u) {
   const run = B.run, G = MONS[g.k];
   if (B.zone && B.zone.k === 'moon' && !g.rose && !g.boss && lane(g.x) === B.zone.lane) { g.rose = 1; g.hp = g.max * .35; g.y = Math.max(-10, g.y - 30); B.fx.push({ t: 'rise', x: g.x, y: g.y }); return; }
   g.hp = 0; B.kills++; run.stats.kills++; C.emit(run, 'kill'); if (u && u.f === 'you') C.emit(run, 'mykill');
-  const lv = run.hunter.lv; C.gainXp(run, g.boss ? 8 : g.elite ? 3 : 1); C.charge(run, g.boss ? 20 : 2.5); if (run.hunter.lv > lv) B.fx.push({ t: 'level', x: B.me.x, y: B.me.y, n: run.hunter.lv });
+  const lv = run.hunter.lv; C.gainXp(run, g.boss ? 8 : g.elite ? 3 : 1); C.charge(run, g.boss ? 20 : 2.5); C.palCharge(run, g.boss ? 15 : 1.2); if (run.hunter.lv > lv) B.fx.push({ t: 'level', x: B.me.x, y: B.me.y, n: run.hunter.lv });
   if ((g.boss || g.elite) && !run.fallen.includes(g.k)) run.fallen.unshift(g.k); else if (!run.fallen.includes(g.k) && !G.thief && g.k === B.star) run.fallen.push(g.k);
   B.pops++;
   let coin = g.boss ? 30 : g.elite ? 10 : B.pops % 3 === 0 ? 1 : 0;
@@ -203,6 +204,22 @@ function overdrive(B) {
   const s = B.me.s, k = s.atk * s.ultMul;
   for (const g of foes(B)) { hurtMon(B, g, k * (g.boss ? 1.6 : 1), B.me); if (g.hp > 0) { status(B, g, s); g.frz = Math.max(g.frz, g.boss ? .5 : 1.2); } }
   if (s.ultHeal) for (const u of alive(B)) { u.hp = Math.min(u.max, u.hp + u.max * s.ultHeal); B.fx.push({ t: 'heal', x: u.x, y: u.y - 20, n: u.max * s.ultHeal, x0: B.me.x, y0: B.me.y }); }
+  return true;
+}
+// Your partner's power. Strength follows your hunter's level, so it never goes stale.
+const strike = (B, atk) => ({ f: 'pal', s: { atk, crit: .1, critDmg: 2, boss: 0, leech: 0, shatter: 0, execute: 0, coin: 0 } });
+function partner(B) {
+  const run = B.run, k = run.pal; if (B.done || !k || run.pw < 100 || !foes(B).length) return false;
+  const a = C.hunterStats(run).atk, who = strike(B, a), on = foes(B).filter(g => g.y > -6), at = []; if (!on.length) return false;
+  run.pw = 0; C.emit(run, 'pal');
+  if (k === 'wren') for (let i = 0; i < 14; i++) { const l = foes(B).filter(g => g.y > -6); if (!l.length) break; const g = C.pick(B, l); at.push([g.x, g.y]); hurtMon(B, g, a * 2, who); }
+  if (k === 'bram') { for (const g of on) { g.y = Math.max(-10, g.y - (g.boss ? 45 : 120)); g.frz = Math.max(g.frz, .5); at.push([g.x, g.y]); } for (const u of alive(B)) u.shield = Math.max(u.shield, u.max * .4); }
+  if (k === 'tessa') { const n = [0, 0, 0, 0]; for (const g of on) n[lane(g.x)] += g.hp; const l = n.indexOf(Math.max(...n)); at.push([l * 100 + 50, 160]); for (const g of on) if (Math.abs(g.x - (l * 100 + 50)) < 72) { hurtMon(B, g, a * 9, who); if (g.hp > 0) g.frz = Math.max(g.frz, g.boss ? .7 : 1.8); } }
+  if (k === 'iggy') for (const g of on) { g.burn = Math.max(g.burnT > 0 ? g.burn : 0, a * 1.7); g.burnT = 5; at.push([g.x, g.y]); }
+  if (k === 'odile') for (const u of B.units) { if (u.dead) { u.dead = false; u.hp = u.max * .6; u.stun = 0; } else u.hp = Math.min(u.max, u.hp + u.max * .5); at.push([u.x, u.y]); }
+  if (k === 'linnea') for (const g of on) { g.frz = Math.max(g.frz, g.boss ? 1 : 3); at.push([g.x, g.y]); }
+  if (k === 'aurel') { for (let i = 0; i < 2; i++) { const p = C.arrive(run, C.pick(B, MM.FAMS) + C.pick(B, ['A2', 'B2'])); if (p.at?.z === 'board') at.push([colX(p.at.i), rowY(p.at.i)]); } sync(B); }
+  B.fx.push({ t: 'pal', k, at });
   return true;
 }
 function actShade(B, u) {
@@ -332,5 +349,5 @@ function step(B) {
   return B;
 }
 
-MM.battle = { overdrive, W, ROW, WALL, DT, colX, rowY, lane, start, step, sync, preview, growth };
+MM.battle = { overdrive, partner, W, ROW, WALL, DT, colX, rowY, lane, start, step, sync, preview, growth };
 })();

@@ -1,7 +1,7 @@
 // Run with: node --test test/*.test.js
 const test = require('node:test'), assert = require('node:assert/strict'), path = require('path');
 globalThis.localStorage = { d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = String(v); } };
-for (const f of ['data', 'core', 'battle', 'save']) require(path.join(__dirname, '../js/' + f + '.js'));
+for (const f of ['data', 'world', 'core', 'battle', 'save']) require(path.join(__dirname, '../js/' + f + '.js'));
 const { core: C, battle: BT, save: SV, FORMS, FUSE, FAMS } = globalThis.MM;
 const run = (o = {}) => { const r = C.newRun({ seed: 'test', ...o }); r.ev = []; return r; };
 const G = s => s.split(' ').map(x => ({ s: 'archer', r: 'guard', d: 'breaker', l: 'pyro', t: 'cleric', a: 'frost', w: 'wild', c: 'coin', x: 'curse' })[x]);
@@ -44,7 +44,7 @@ test('the field limit holds, swaps are still allowed', () => {
   const r = run(); for (let i = 0; i < 4; i++) put(r, 'board', i, 'archer'); put(r, 'bench', 0, 'frost');
   assert.equal(C.move(r, { z: 'bench', i: 0 }, { z: 'board', i: 6 }), false); assert.ok(C.move(r, { z: 'bench', i: 0 }, { z: 'board', i: 0 })); assert.equal(r.board[0].f, 'frost'); assert.equal(r.bench[0].f, 'archer');
 });
-const auto = o => { const r = run(o); r.coins = 200; C.takeGift(r, 'guard'); while (r.phase !== 'over' && r.wave < 40) { while (C.canSpin(r)) C.spin(r); if (C.giftReady(r)) C.takeGift(r, 'archer'); const B = BT.start(r); let n = 0; while (!B.done) { BT.step(B); if (++n > 30 * 600) throw Error('battle never ends'); } C.endWave(r, B.done); if (r.phase === 'reward') C.choose(r, 0); } return r; };
+const auto = o => { const r = run(o); r.coins = 200; C.takeGift(r, 'guard'); while (r.phase !== 'over' && r.wave < 40) { while (C.canSpin(r)) C.spin(r); if (C.giftReady(r)) C.takeGift(r, 'archer'); const B = BT.start(r); let n = 0; while (!B.done) { BT.step(B); if (++n > 30 * 600) throw Error('battle never ends'); } C.endWave(r, B.done); if (r.phase === 'reward') { C.choose(r, 0); if (r.doors) C.enter(r, r.wave % 3); if (r.tale) { const k = MM.EVENTS[r.tale].o.findIndex(o => C.canAnswer(r, o)); assert.ok(C.answer(r, k)); } assert.equal(r.phase, 'prep'); } } return r; };
 test('every stage and length reaches an end', () => { for (let s = 0; s < 6; s++) for (let d = 0; d < 3; d++) { const r = auto({ stage: s, diff: d }); assert.equal(r.phase, 'over'); assert.ok(r.over.gems > 0 && Number.isFinite(r.over.score)); } });
 test('the same seed gives the same run', () => { const a = auto({ seed: 'x' }), b = auto({ seed: 'x' }); a._m = b._m = null; assert.deepEqual(JSON.stringify(a), JSON.stringify(b)); });
 test('a run survives saving, and broken saves are refused', () => {
@@ -78,3 +78,45 @@ test('daily quests are three different ones, count up, and pay out once', () => 
   SV.quest(q[0].ev, 1, '2027-03-02'); assert.equal(SV.S.dq.v.reduce((a, b) => a + b, 0) <= 1, true);
 });
 test('rank goes from E to S and never past it', () => { const s = SV.fresh(); assert.equal(SV.rank(s), 0); for (const u of MM.UPS) s.ups[u.id] = u.max; for (const a of MM.ACH) s.ach[a.id] = 1; for (let i = 0; i < 6; i++) for (let d = 0; d < 3; d++) s.clears[i + '-' + d] = 1; assert.equal(SV.rank(s), 5); });
+
+// ---- partners, doors, events, streaks ----
+const { PALS, EVENTS, DOORS, SCENES, TALKS, FOLK, NAMES, MONS } = globalThis.MM;
+test('a streak grows on winning spins, pays a free spin every third win, and a nudge can save it', () => {
+  const r = run({ pal: 'wren' }); r.coins = 9999; const force = g => { const d = r.deck; r.deck = { archer: 1 }; if (!g) { r.deck = d; } };
+  r.deck = { archer: 1 }; C.spin(r); C.spin(r); assert.equal(r.hot, 2); assert.equal(r.gratis, false); C.spin(r); assert.equal(r.hot, 3); assert.equal(C.lim.spin(r), 0); assert.equal(r.pw, 100);
+  const c = r.coins; r.deck = { archer: 1, guard: 1, breaker: 1, pyro: 1, cleric: 1, frost: 1 }; let n = 0; do { r.hot = 3; r.gratis = true; C.spin(r); } while (r.hot && ++n < 200); assert.equal(r.hot, 0); assert.equal(r.cold, 3);
+  r.grid = G('r s t d s d a l r'); r.peek = ['frost', 'frost', 'frost']; r.nudges = 1; r.grid = G('s r t d s d a l r'); r.peek[0] = 'archer'; r.grid[8] = 'archer';
+  r.used = []; const x = C.nudge(r, 0); if (x.lines.length) assert.equal(r.hot, 4);
+});
+test('every partner power works in a fight and spends its charge', () => {
+  for (const k in PALS) { const r = run({ pal: k, stage: 1 }); r.wave = 6; put(r, 'board', 1, 'guardA2'); put(r, 'board', 5, 'archerA2'); const B = BT.start(r); assert.equal(BT.partner(B), false);
+    while (B.mons.filter(g => g.y > 20).length < 3) BT.step(B); B.units[0].dead = true; B.units[0].hp = 0; r.pw = 100; const hp = B.mons.reduce((a, g) => a + g.hp, 0), n = C.units(r).length; assert.equal(BT.partner(B), true, k); assert.equal(r.pw < 20, true); assert.equal(B.fx.at(-1).t, 'pal');
+    if (['wren', 'tessa'].includes(k)) assert.ok(B.mons.reduce((a, g) => a + Math.max(0, g.hp), 0) < hp); if (k === 'odile') assert.equal(B.units[0].dead, false); if (k === 'aurel') assert.equal(C.units(r).length, n + 2); if (k === 'linnea') assert.ok(B.mons.some(g => g.frz > 2)); if (k === 'iggy') assert.ok(B.mons.some(g => g.burnT > 4)); if (k === 'bram') assert.ok(B.units[1].shield > 0); }
+});
+test('every door leads to the next wave and does what it says', () => {
+  for (const k in DOORS) { const r = run(); r.wave = 6; r.phase = 'reward'; r.offer = null; r.doors = [k]; r.hp = 10; put(r, 'board', 1, 'guard'); const lv = r.hunter.lv; assert.equal(C.enter(r, 0), k);
+    if (k === 'odd') { assert.ok(r.tale); continue; } assert.equal(r.phase, 'prep'); if (k === 'quiet') assert.equal(r.hp, 13); if (k === 'elite') assert.equal(C.waveKind(r), 'elite'); if (k === 'gym') { assert.equal(r.hunter.lv, lv + 1); assert.ok(C.evoReady(r.board[1])); } if (k === 'hollow') assert.equal(r.curse, 2); if (k === 'imps') assert.ok(BT.preview(r).thief >= 3); }
+});
+test('every answer to every event leads on to a wave, win or lose', () => {
+  for (const e in EVENTS) EVENTS[e].o.forEach((o, i) => { for (let s = 0; s < 8; s++) { const r = run({ seed: e + i + s, pal: 'wren' }); r.wave = 7; r.phase = 'reward'; r.offer = null; r.tale = e; r.coins = 100; put(r, 'board', 1, 'guard'); put(r, 'board', 5, 'archer'); const x = C.answer(r, i); assert.ok(x && x.text, e + i); assert.equal(r.phase, 'prep'); assert.equal(r.tale, null); assert.ok(r.hp > 0 && r.coins >= 0 && Number.isFinite(r.coins)); assert.ok(SV.cleanRun(JSON.parse(JSON.stringify(r)))); } });
+  const poor = run(); poor.coins = 0; poor.tale = 'cart'; assert.equal(C.answer(poor, 0), null); assert.equal(poor.tale, 'cart');
+});
+test('a run waiting at a door or an event can be resumed, older runs still open, bad ones do not', () => {
+  const r = run({ pal: 'wren' }); r.phase = 'reward'; r.offer = null; r.doors = ['quiet', 'odd', 'gym']; const j = () => JSON.parse(JSON.stringify(r)); assert.ok(SV.cleanRun(j())); assert.equal(SV.cleanRun({ ...j(), doors: ['x'] }), null); assert.equal(SV.cleanRun({ ...j(), pal: 'nobody' }), null);
+  assert.ok(SV.cleanRun({ ...j(), doors: null, tale: 'cart' })); assert.equal(SV.cleanRun({ ...j(), doors: null, tale: null }), null);
+  const old = JSON.parse(JSON.stringify(run())); for (const k of ['pal', 'plv', 'pw', 'hot', 'cold', 'gratis', 'door', 'doors', 'tale', 'tales', 'next']) delete old[k]; const o = SV.cleanRun(old); assert.ok(o); C.spin(o); assert.ok(BT.preview(o));
+});
+test('partners join as gates are cleared, and friendship is kept in the save', () => {
+  SV.S = SV.fresh(); assert.deepEqual(Object.keys(PALS).filter(SV.open.pal), ['wren']); SV.S.clears['0-0'] = 1; assert.ok(SV.open.pal('bram')); for (let i = 0; i < 6; i++) SV.S.clears[i + '-0'] = 1; assert.equal(SV.open.pal('aurel'), false); SV.S.scenes.end_name = 1; assert.ok(SV.open.pal('aurel'));
+  SV.S.pals.wren = 19; assert.equal(SV.talksDue('wren'), 2); SV.S.talks.wren = 1; const o = SV.decode(SV.code()); assert.equal(o.pals.wren, 19); assert.equal(o.talks.wren, 1); assert.equal(o.scenes.end_name, 1);
+  const bad = SV.clean({ ...SV.fresh(), pals: { x: 5, wren: 'a' }, talks: { wren: 99 }, scenes: { constructor: 1 } }); assert.deepEqual(bad.pals, {}); assert.equal(bad.talks.wren, 3); assert.deepEqual(bad.scenes, {});
+});
+test('every line in the story belongs to someone who exists, and has no long dashes', () => {
+  const ok = w => !w || NAMES[w] || MONS[w]; const all = [...Object.values(SCENES).flatMap(s => s.l), ...Object.values(TALKS).flat().flatMap(t => t[1])];
+  for (const [w, t] of all) { assert.ok(ok(w), w); assert.ok(t.length < 190, t); } assert.ok(!/[\u2013\u2014]/.test(JSON.stringify(globalThis.MM.EVENTS) + JSON.stringify(all)));
+  for (let i = 0; i < 6; i++) for (const k of ['in', 'boss', 'win']) assert.ok(SCENES['g' + i + '_' + k]); assert.equal(Object.keys(TALKS).length, Object.keys(PALS).length);
+});
+test('every partner is complete', () => {
+  assert.deepEqual(Object.keys(PALS), ['wren', 'bram', 'tessa', 'iggy', 'odile', 'linnea', 'aurel']);
+  for (const k in PALS) for (const f of ['name', 'short', 'job', 'fam', 'bio', 'pas', 'win', 'lose', 'pow', 'desc', 'col']) assert.equal(typeof PALS[k][f], 'string', k + ' ' + f);
+});

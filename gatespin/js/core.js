@@ -2,7 +2,7 @@
 // No DOM here, so the test bots and the page use the same rules.
 (() => {
 const MM = globalThis.MM;
-const { FAMS, SYMS, FAM, BOND, BOND_AT, FORMS, FUSE, LEGENDS, TRAITS, SKILLS, RELICS, MONS, STAGES, DIFFS, LOADS, ORDERS, UPS, DAILY } = MM;
+const { FAMS, SYMS, FAM, BOND, BOND_AT, FORMS, FUSE, LEGENDS, TRAITS, SKILLS, RELICS, MONS, STAGES, DIFFS, LOADS, ORDERS, UPS, DAILY, PALS, DOORS, EVENTS } = MM;
 
 const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
 const EVO = { 1: 2, 2: 4 };       // feed points to the next star
@@ -46,6 +46,7 @@ function mods(run) {
   for (const u of UPS) if (run.ups[u.id]) add(u.m, run.ups[u.id]);
   for (const c of run.relics) add(RELICS[c].m);
   for (const k in run.hunter.skills) add(SKILLS[k].m, run.hunter.skills[k]);
+  if (run.pal) add(PALS[run.pal].m);
   for (const d of run.daily || []) add(DAILY.find(x => x.id === d).m);
   Object.defineProperty(run, '_m', { value: m, writable: true, configurable: true, enumerable: false });
   return m;
@@ -62,8 +63,8 @@ const lim = {
   wall: run => Math.max(5, 20 + M(run, 'wall')),
   interest: run => Math.max(0, 10 + M(run, 'interest')),
   spin: run => {
-    if (run.spins < M(run, 'free')) return 0;
-    return Math.max(3, 10 + 4 * (run.spins - M(run, 'free')) - M(run, 'spinDisc'));
+    if (run.gratis || run.spins < M(run, 'free')) return 0;
+    return Math.max(3, 10 + 4 * (run.spins - M(run, 'free')) - M(run, 'spinDisc') - (run.next.cheap || 0));
   },
   reroll: run => run.freeRerolls > 0 ? 0 : 12 + 8 * run.rerolls,
 };
@@ -80,6 +81,7 @@ function newRun(o) {
     spins: 0, nudges: 0, dry: 0, firstLine: false,
     board: Array(CELLS).fill(null), bench: Array(BENCH).fill(null), uid: 1,
     relics: [], hunter: { lv: 1, xp: 0, skills: {} }, rank: o.rank || 0, picks: 0, skillOpts: null, shades: [], fallen: [], raise: null, ult: 0,
+    pal: o.pal || null, plv: o.plv || 0, pw: 0, hot: 0, cold: null, gratis: false, door: null, doors: null, tale: null, tales: [], next: {},
     offer: null, rerolls: 0, freeRerolls: 0, order: null, orderIdx: -1,
     stats: { spins: 0, lines: 0, kills: 0, fused: 0, fed: 0, orders: 0, best: 0, dmg: {}, bossKills: 0, cleanRow: 0, maxField: 0, stolen: 0 },
     seen: [], ev: [], over: null,
@@ -101,6 +103,7 @@ const waves = run => run.endless ? Infinity : run.daily ? 12 : DIFFS[run.diff].w
 const waveKind = (run, w = run.wave) => {
   if (!run.endless && w === waves(run)) return 'boss';
   if (w % 10 === 0) return 'boss';
+  if (run.door === 'elite' && w === run.wave) return 'elite';
   return w === 3 || w % 5 === 0 ? 'elite' : 'wave'; // an early elite, so the first shade comes early
 };
 
@@ -146,7 +149,7 @@ function toggleHold(run, i) {
 function spin(run) {
   if (!canSpin(run)) return null;
   const cost = lim.spin(run);
-  run.coins -= cost; run.spins++; run.stats.spins++;
+  run.coins -= cost; run.gratis = false; run.spins++; run.stats.spins++;
   if (run.phase === 'battle') emit(run, 'battlespin');
   const held = [...run.held];
   for (let i = 0; i < 9; i++) if (!held.includes(i)) run.grid[i] = draw(run);
@@ -170,7 +173,12 @@ function settle(run, how) {
   run.held = [];
   run.used = [...new Set(lines.flatMap(l => l.cells))];
   const n = lines.length;
+  // Winning spins in a row are a streak. A nudge that finds a line can still save one that just broke.
+  if (n && (how.spun || run.cold != null)) { run.hot = (how.spun ? run.hot : run.cold) + 1; run.cold = null; if (run.hot % 3 === 0) { run.gratis = true; res.free = true; } emit(run, 'hot' + run.hot); }
+  else if (how.spun) { run.cold = run.hot || null; run.hot = 0; }
+  res.hot = run.hot;
   if (n) {
+    for (const l of lines) palCharge(run, run.pal && (PALS[run.pal].fam === l.sym || PALS[run.pal].fam === 'wild' && l.wild) ? 30 : 16);
     run.dry = 0; run.stats.lines += n; run.stats.best = Math.max(run.stats.best, n);
     emit(run, 'line', n);
     for (let k = 2; k <= n; k++) emit(run, 'multi' + k);
@@ -371,6 +379,7 @@ const power = (run, u, cell) => { const s = stats(run, u, cell); const F = FORMS
   return Math.round(s.atk * s.spd * (1 + .5 * (s.shots - 1) + s.pierce * .25 + s.chain * .25 + s.splash / 110 + s.burn * .5) * (1 + s.crit * .8) + s.maxHp / 14 + s.atk * s.spd * s.heal * .8 + (F.auraSpd || 0) * 60); };
 
 // ---------- your hunter ----------
+function palCharge(run, n) { if (run.pal) run.pw = Math.min(100, run.pw + n * (1 + .1 * run.plv) * (run.pal === 'aurel' ? .5 : 1)); }
 function charge(run, n) { run.ult = Math.min(100, run.ult + n * (1 + M(run, 'u_rate'))); }
 function gainXp(run, n) {
   const h = run.hunter; h.xp += n;
@@ -455,6 +464,7 @@ function quickOpts(run) {
 function makeOffer(run) {
   const n = 3 + M(run, 'choices');
   const k = run.lastKind;
+  if (run.door === 'hollow') return { kind: 'relic', opts: relicOpts(run, n, 3) };
   if (k === 'boss' || k === 'elite') return { kind: 'relic', opts: relicOpts(run, n, 2) };
   if (run.wave % 2 === 0) return { kind: 'relic', opts: relicOpts(run, n - 1).concat([pick(run, quickOpts(run))]) };
   return { kind: 'deck', opts: deckOpts(run, n - 1).concat([pick(run, quickOpts(run))]) };
@@ -488,19 +498,73 @@ function choose(run, i) {
     else if (o.t === 'hero') placed = arrive(run, o.f);
   }
   const first = run.offer.kind === 'heirloom';
-  run.offer = null; run.phase = 'prep';
-  if (!first) openWave(run);
+  run.offer = null;
+  if (first) run.phase = 'prep';
+  else { run.door = null; if (run.wave > 3 && waveKind(run) === 'wave') run.doors = rollDoors(run); else openWave(run); }
   return { o, placed };
 }
+
+// ---------- doors and events ----------
+function rollDoors(run) {
+  const w = { imps: 2, elite: 2, odd: 3, gym: 2, hollow: run.wave > 5 ? 1.4 : 0 }, out = ['quiet'];
+  if (run.tales.length >= Object.keys(EVENTS).length) delete w.odd;
+  while (out.length < 3) { const k = weighted(run, w); delete w[k]; out.push(k); }
+  return out;
+}
+const units = run => [...run.board, ...run.bench].filter(Boolean);
+const strength = u => FORMS[u.f].mul * (1 + .13 * u.lv) + u.xp * .05;
+const weakest = us => us.length ? us.reduce((a, b) => strength(b) < strength(a) ? b : a) : null;
+// Merges given for free: a hero with 2 stars moves up by itself, one with 1 star waits for the player to choose.
+function grow(run, u, n) { gain(run, u, n); if (FORMS[u.f].star === 2 && evoReady(u)) evolve(run, u, 0); }
+function levelUp(run, n) { while (n-- > 0) gainXp(run, xpNeed(run.hunter.lv) - run.hunter.xp); if (run.picks && !run.skillOpts) run.skillOpts = skillOpts(run); }
+// Walk through a door. A strange door leads to an event first.
+function enter(run, i) {
+  const k = run.doors && run.doors[i]; if (!k) return null;
+  run.doors = null; run.door = k; emit(run, 'door');
+  if (k === 'quiet') run.hp = Math.min(lim.wall(run), run.hp + 3);
+  if (k === 'gym') { const u = weakest(run.board.filter(Boolean)); if (u) grow(run, u, 2); levelUp(run, 1); }
+  if (k === 'hollow') run.next.hex = (run.next.hex || 0) + 2;
+  if (k === 'odd') { const pool = Object.keys(EVENTS).filter(e => !run.tales.includes(e)); run.tale = pick(run, pool); run.tales.push(run.tale); return k; }
+  openWave(run); return k;
+}
+const canAnswer = (run, o) => run.coins >= (o.cost || 0) && !(o.need === 'two' && units(run).length < 2);
+// Answer an event. Returns what happened, in words the page can show.
+function answer(run, i) {
+  const E = run.tale && EVENTS[run.tale], o = E && E.o[i]; if (!o || !canAnswer(run, o)) return null;
+  run.coins -= o.cost || 0;
+  const ok = !o.p || rnd(run) < o.p, r = { ok, text: ok ? o.s : o.no, got: effect(run, ok ? o.fx : o.bad || {}) };
+  run.tale = null; emit(run, 'tale'); openWave(run); return r;
+}
+function effect(run, x) {
+  const got = [], us = () => units(run);
+  if (x.lose) { const u = weakest(us()); for (const z of ['board', 'bench']) { const k = run[z].indexOf(u); if (k >= 0) run[z][k] = null; } got.push(FORMS[u.f].name + ' left'); }
+  if (x.hp) { const a = run.hp; run.hp = Math.max(1, Math.min(lim.wall(run), run.hp + x.hp)); got.push((run.hp >= a ? '+' : '') + (run.hp - a) + ' barrier health'); }
+  if (x.coins) { const a = run.coins; run.coins = Math.max(0, a + x.coins); got.push((x.coins > 0 ? '+' : '') + (run.coins - a) + ' coins'); }
+  if (x.lv) { levelUp(run, x.lv); got.push('Hunter level ' + run.hunter.lv); }
+  if (x.relic) { const o = relicOpts(run, 1, x.relic)[0]; if (o) { takeRelic(run, o.id); got.push(RELICS[o.id].name + ': ' + RELICS[o.id].desc); } }
+  if (x.pw) { run.pw = 100; got.push('Partner power ready'); }
+  if (x.ult) { run.ult = 100; got.push('Overdrive ready'); }
+  if (x.shade) { const own = run.shades.find(s => s.k === x.shade); if (own) own.lv++; else if (run.shades.length < lim.shades(run)) run.shades.push({ k: x.shade, lv: 1 }); else run.shades.reduce((a, b) => b.lv < a.lv ? b : a).lv++; got.push(own || run.shades.some(s => s.k === x.shade) ? MONS[x.shade].name + ' joins your shades' : 'Your weakest shade gained a level'); }
+  if (x.shades) { for (const s of run.shades) s.lv++; got.push(run.shades.length ? 'Shades +1 level' : 'You have no shades yet'); }
+  if (x.mergeAll) { for (const u of us()) grow(run, u, x.mergeAll); got.push(`Every hero +${x.mergeAll} merge${x.mergeAll > 1 ? 's' : ''}`); }
+  for (const k of ['hero', 'hero2']) if (x[k]) { const f = x[k] === 'legend' ? pick(run, LEGENDS) : x[k] === 'any' ? pick(run, FAMS) : x[k] === 'archer2' ? 'archer' + pick(run, ['A2', 'B2']) : x[k]; arrive(run, f); got.push(FORMS[f].name + ' joins you'); }
+  if (x.trim) { const s = FAMS.filter(f => run.deck[f] > 0).sort((a, b) => run.deck[a] - run.deck[b])[0]; if (s && FAMS.filter(f => run.deck[f]).length > 2) { run.deck[s] = Math.max(0, run.deck[s] - 3); got.push('Fewer ' + FAM[s].name + ' runes'); } }
+  if (x.wild) { run.deck.wild += x.wild; got.push(`+${x.wild} wild rune`); }
+  if (x.reroll) { run.freeRerolls += x.reroll; got.push(`${x.reroll} free reroll${x.reroll > 1 ? 's' : ''}`); }
+  if (x.hex) got.push(`${x.hex} curse${x.hex > 1 ? 's' : ''} next wave`); if (x.nudge) got.push(`+${x.nudge} nudges next wave`); if (x.cheap) got.push('Cheaper spins next wave');
+  for (const k of ['hex', 'nudge', 'cheap']) if (x[k]) run.next[k] = (run.next[k] || 0) + x[k];
+  return got;
+}
 function openWave(run) {
-  run.spins = 0; run.firstLine = false; run.nudges = lim.nudges(run); run.curse = 0; run.rerolls = 0;
+  const nx = run.next; run.next = nx.cheap ? { cheap: nx.cheap } : {}; run.phase = 'prep';
+  run.spins = 0; run.firstLine = false; run.nudges = lim.nudges(run) + (nx.nudge || 0); run.curse = nx.hex || 0; run.rerolls = 0; run.cold = null;
   if (!run.order || run.order.done) newOrder(run);
   fillReels(run);
 }
 
 // Called when the battle reports a result.
 function endWave(run, r) {
-  run.lastKind = waveKind(run);
+  run.lastKind = waveKind(run); run.next = {};
   if (!r.win) { run.over = { win: false }; run.phase = 'over'; return finish(run); }
   const m = mods(run);
   if (r.win) emit(run, 'wave');
@@ -515,7 +579,8 @@ function endWave(run, r) {
   if (run.coins >= 120) emit(run, 'save120');
   if (run.coins >= 300) emit(run, 'rich');
   run.hp = Math.min(lim.wall(run), run.hp + (m.mend || 0));
-  run.pay = { base, inter };
+  if (run.door === 'imps') run.coins += 40;
+  run.pay = { base: base + (run.door === 'imps' ? 40 : 0), inter };
   if (!run.endless && run.wave >= waves(run)) { run.over = { win: true }; run.phase = 'over'; return finish(run); }
   // The fifth and tenth wave each bring one more place on the field.
   if (run.wave === 3 || run.wave === 8) run.table++;
@@ -541,5 +606,5 @@ const wavePower = run => STAGES[run.stage].pow * (run.daily ? 1.1 : DIFFS[run.di
 MM.core = { LINES, EVO, LV, GIFT, BENCH, CELLS, rnd, ri, pick, weighted, hash, emit, mods, M, dirty, lim, newRun, waves, waveKind, wins, spin, canSpin,
   nudge, toggleHold, giftReady, giftChoices, takeGift, arrive, newUnit, fielded, sell, sellValue, move, combo, feed, feedValue, fuse, evolve, evoReady, evoOptions, need, bondOf, bonds,
   stats, power, choose, reroll, endWave, openWave, wavePower, takeRelic, makeOffer, isTank, isMelee, at, fillReels,
-  xpNeed, charge, gainXp, hunterStats, shadeStats, skillOpts, takeSkill, takeShade };
+  xpNeed, charge, gainXp, hunterStats, shadeStats, skillOpts, takeSkill, takeShade, palCharge, enter, answer, canAnswer, rollDoors, units };
 })();

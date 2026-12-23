@@ -1,0 +1,10 @@
+{
+  "name": "gatespin",
+  "productName": "Gatespin",
+  "version": "1.0.0",
+  "description": "Spin the rune machine, fuse heroes and hold the gate.",
+  "main": "main.js",
+  "private": true,
+  "scripts": { "start": "electron ../dist/app", "build": "node ../tools/build.js desktop" },
+  "devDependencies": { "@electron/packager": "20.3.1", "electron": "45.8.2" }
+}

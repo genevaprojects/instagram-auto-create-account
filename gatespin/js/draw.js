@@ -66,6 +66,13 @@ D.fx = f => {
     case 'shade': burst(f.x, f.y, 16, ['#5a48c8', '#8f7bff', '#7bf0ff'], 80, { up: 60, g: -30 }); rings.push({ x: f.x, y: f.y + 16, r: 34, t: 0, d: .5, col: '#8f7bff' }); S.play('shade'); break;
     case 'unshade': burst(f.x, f.y, 14, ['#3a2c8a', '#5a48c8', '#8f7bff'], 70, { up: 50, g: -40 }); break;
     case 'ult': dim = .55; jolt(12); rings.push({ x: f.x, y: f.y, r: 240, t: 0, d: .6, col: '#ffce4a' }); for (const [x, y] of f.at) { for (const a of [-.7, .5]) beams.push({ x: x - Math.cos(a) * 46, y: y - Math.sin(a) * 46, x2: x + Math.cos(a) * 46, y2: y + Math.sin(a) * 46, d: .42, l: 0, col: a > 0 ? '#ffce4a' : '#fff', w: 7 }); burst(x, y, 9, ['#ffce4a', '#ff8a3a', '#fff'], 150); } D.banner('Overdrive', '', 0); S.play('ult'); break;
+    case 'pal': {
+      const P = MM.PALS[f.k]; ban = { s: P.pow, sub: '', pal: f.k, big: 1, t: 0, d: 1.25 }; dim = .5; jolt(9); S.play('ult'); f.at.forEach(([x, y], i) => {
+        if (f.k === 'wren') { beams.push({ x: x - 70, y: V.top, x2: x, y2: y, d: .3 + i * .03, l: 0, col: i % 2 ? '#7fd069' : '#fff0c9', w: 5 }); burst(x, y, 5, ['#fff0c9', '#7fd069'], 110); }
+        else if (f.k === 'bram') rings.push({ x, y: y + 10, r: 70, t: 0, d: .5, col: '#6fa8ff' });
+        else if (f.k === 'tessa') { for (let q = 0; q < 6; q++) { rings.push({ x: x + rnd(-30, 30), y: 50 + q * 42, r: 90, t: -q * .04, d: .5, col: q % 2 ? '#ffce4a' : '#ff9d4a' }); burst(x, 50 + q * 42, 12, ['#ff9d4a', '#ffce4a', '#8d97b5'], 210); } S.play('boom'); }
+        else if (f.k === 'iggy') burst(x, y, 16, CONF, 190, { d: 1.1, g: 90 }); else if (f.k === 'linnea') { burst(x, y, 12, ['#fff', '#7be0ff', '#d6f4ff'], 90, { g: 10 }); rings.push({ x, y, r: 40, t: 0, d: .5, col: '#7be0ff' }); }
+        else D.glow(x, y, P.col); }); break; }
     case 'steal': text(f.x, 290, '-' + f.n + ' coins', '#ffce4a', 19, 1.3); S.play('leak'); break;
     case 'leak': text(f.x, 292, '-' + f.n, '#ff6b5e', 26, 1.1); rings.push({ x: f.x, y: 300, r: 60, t: 0, d: .4, col: '#ff6b5e' }); jolt(4 + f.n * 1.5); S.play('leak'); break;
     case 'boss': D.banner(MONS[f.k].name, MONS[f.k].desc, 1); jolt(9); S.play('boss'); break;
@@ -183,6 +190,8 @@ D.frame = (run, B, ui, dt, t) => {
   if (B) for (const g of B.mons) all.push([g.y + (g.boss ? 30 : 0), () => mon(g, D.calm ? 0 : t)]);
   all.sort((a, b) => a[0] - b[0]); for (const a of all) a[1]();
   run.bench.forEach((u, i) => { if (!u || D.hide.has(u.id) || (ui.drag && same(src, { z: 'bench', i }))) return; const [x, y] = slotXY({ z: 'bench', i }); hero(u, x, y, { size: 64 }); });
+  // Where there is room beside the bench, your partner and Clunk watch the fight.
+  if (V.L < -90) { if (run.pal) c.drawImage(A.sprite('pal', run.pal, 320), -104, 268, 92, 92); c.drawImage(A.sprite('pal', 'clunk', 320), 412, 268, 92, 92); }
   if (B) for (const s of B.shots) shot(s);
   for (const [s, x, y, col] of D.tags || []) { c.font = `700 14px ${FONT}`; const w = c.measureText(s).width + 14; box(x - w / 2, y + 23, w, 20, 8, col, 2.4); txt(s, x, y + 33.5, 14, INK, 0); } D.tags = null;
 
@@ -197,7 +206,7 @@ D.frame = (run, B, ui, dt, t) => {
   parts = parts.filter(p => p.t < p.d); texts = texts.filter(p => p.t < p.d); rings = rings.filter(p => p.t < p.d); beams = beams.filter(p => p.l < p.d); flies = flies.filter(p => !p.end);
 
   if (ui.drag && held) hero(held, ui.drag.x, ui.drag.y - 16, { size: sizeOf(held.f) * 1.12 });
-  if (ban) { ban.t += dt; const k = ban.t / ban.d; if (k >= 1) ban = null; else { const inn = D.calm ? 1 : Math.min(1, ban.t / .16), y = 118; c.globalAlpha = Math.min(1, 5 * (1 - k)); c.save(); c.translate(200, y); c.scale(1.35 - .35 * inn, 1.35 - .35 * inn); c.fillStyle = ban.big ? 'rgba(8,10,34,.9)' : 'rgba(8,10,34,.74)'; const h = ban.sub ? 74 : 52; c.fillRect(V.L - 260, -h / 2, V.R - V.L + 520, h); let z = ban.big ? 34 : 32; c.font = `700 ${z}px ${FONT}`; const w = c.measureText(ban.s).width; if (w > 370) z *= 370 / w; txt(ban.s, 0, ban.sub ? -12 : 1, z, '#ffce4a', 5); if (ban.sub) txt(ban.sub, 0, 20, 15, '#eef1ff', 0); c.restore(); c.globalAlpha = 1; } }
+  if (ban) { ban.t += dt; const k = ban.t / ban.d; if (k >= 1) ban = null; else { const inn = D.calm ? 1 : Math.min(1, ban.t / .16), y = 118; c.globalAlpha = Math.min(1, 5 * (1 - k)); c.save(); c.translate(200, y); c.scale(1.35 - .35 * inn, 1.35 - .35 * inn); c.fillStyle = ban.big ? 'rgba(8,10,34,.9)' : 'rgba(8,10,34,.74)'; const h = ban.sub ? 74 : 52; c.fillRect(V.L - 260, -h / 2, V.R - V.L + 520, h); let z = ban.big ? 34 : 32; c.font = `700 ${z}px ${FONT}`; const w = c.measureText(ban.s).width; if (w > 370) z *= 370 / w; if (ban.pal) { z = Math.min(z, 34 * 250 / Math.max(250, w)); c.fillStyle = MM.PALS[ban.pal].col; c.fillRect(V.L - 260, -h / 2 - 5, V.R - V.L + 520, 5); c.fillRect(V.L - 260, h / 2, V.R - V.L + 520, 5); c.drawImage(A.sprite('pal', ban.pal, 320), -200 + (D.calm ? 0 : 40 * (1 - inn)) - 6, -78, 134, 134); } txt(ban.s, ban.pal ? 56 : 0, ban.sub ? -12 : 1, z, '#ffce4a', 5); if (ban.sub) txt(ban.sub, 0, 20, 15, '#eef1ff', 0); c.restore(); c.globalAlpha = 1; } }
 };
 
 // The home screen picture. Characters go wherever the title and buttons leave room.
@@ -207,7 +216,7 @@ D.poster = (el, st, crew, room) => {
   const wide = w > h, flat = wide && h <= 520, s = Math.max(w / (wide ? 900 : 400), h / (wide ? 640 : 860)), W = w / s, top = -(h / s - (wide ? 376 : 520)), L = 200 - W / 2;
   g.setTransform(k * s, 0, 0, k * s, -L * k * s, -top * k * s); A.scene(g, st, L, top, 200 + W / 2); g.fillStyle = 'rgba(6,8,30,.4)'; g.fillRect(L, 310, W, 260);
   g.setTransform(k, 0, 0, k, 0, 0);
-  const pic = (kind, id, x, y, z) => { if (kind === 'hero') { g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x, y + z * .4, z * .32, z * .07, 0, 0, T); g.fill(); } g.drawImage(A.sprite(kind, id, 320), x - z / 2, y - z / 2, z, z); };
+  const pic = (kind, id, x, y, z) => { if (MM.NAMES[id] || id === 'clunk') kind = 'pal'; if (kind === 'hero' || kind === 'pal') { g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x, y + z * .4, z * .32, z * .07, 0, 0, T); g.fill(); } g.drawImage(A.sprite(kind, id, 320), x - z / 2, y - z / 2, z, z); };
   if (flat) { crew.forEach((f, i) => pic('hero', f, w * .23 + (i - 2) * w * .078, h * .78 + (i === 2 ? 8 : 0), i === 2 ? h * .36 : h * .25)); return; }
   if (wide) {
     const q = (w - 440) / 4, z = Math.min(q * 1.05, h * .3);

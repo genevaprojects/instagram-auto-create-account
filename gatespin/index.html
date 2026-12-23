@@ -7,12 +7,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0d22">
 <link rel="artifact-thumbnail" href="thumb.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@700&family=Exo+2:wght@600;700;800;900&display=swap">
+<link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/game.css">
 </head>
 <body>
 <main id="home" hidden>
   <canvas id="poster" aria-hidden="true"></canvas>
+  <button class="ic" id="gear" data-m="settings" aria-label="Settings"></button>
   <div class="title"><h1>Gatespin</h1><p>The weakest hunter. The luckiest spin.</p></div>
   <nav id="menu" aria-label="Main menu"></nav>
 </main>
@@ -22,6 +23,7 @@
     <canvas id="cv"></canvas>
     <div id="over"></div>
     <button id="me" data-b="me"></button>
+    <button id="pal" data-b="pal" hidden></button>
   </section>
   <section id="machine" aria-label="Rune machine"></section>
   <div id="card" aria-live="polite"></div>
@@ -31,6 +33,7 @@
 <div id="tip" hidden></div>
 <noscript>Gatespin needs JavaScript to run.</noscript>
 <script src="js/data.js"></script>
+<script src="js/world.js"></script>
 <script src="js/core.js"></script>
 <script src="js/battle.js"></script>
 <script src="js/art.js"></script>
@@ -38,6 +41,7 @@
 <script src="js/save.js"></script>
 <script src="js/draw.js"></script>
 <script src="js/menus.js"></script>
+<script src="js/tales.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@ const esc = s => String(s).replace(/[&<>"']/g, m => '&#' + m.charCodeAt(0) + ';'
 let acts = {}, shut = null;
 U.open = (html, on = {}, o = {}) => {
   const keep = o.keep && sheet.open ? box.scrollTop : 0;
-  box.innerHTML = html; A.paint(box); acts = on; shut = o.close === false ? null : (o.close || (() => {}));
+  sheet.className = o.cls || ''; U.tapNext = null; box.innerHTML = html; A.paint(box); acts = on; shut = o.close === false ? null : (o.close || (() => {}));
   const h = box.querySelector('h2'); if (h) h.id = 'sheet-title';
   if (!sheet.open) { sheet.showModal(); }
   sheet.append(toasts); box.scrollTop = keep;
@@ -19,34 +19,37 @@ U.open = (html, on = {}, o = {}) => {
   if (o.after) o.after(box);
 };
 U.close = () => { if (!sheet.open) return; const f = shut; sheet.close(); document.body.append(toasts); box.innerHTML = ''; acts = {}; shut = null; if (f) f(); MM.app && app().refresh(); };
+// Closes without telling anyone, for a scene that hands over to the next thing.
+U.quiet = () => { shut = null; if (!sheet.open) return; sheet.close(); document.body.append(toasts); box.innerHTML = ''; acts = {}; sheet.className = ''; };
 U.isOpen = () => sheet.open;
-box.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; if (b.dataset.a === 'close') { au.play('tap'); return U.close(); } const f = acts[b.dataset.a]; if (f) f(b.dataset.v, b); });
+box.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b && U.tapNext) return U.tapNext(); if (!b || b.disabled) return; if (b.dataset.a === 'close') { au.play('tap'); return U.close(); } const f = acts[b.dataset.a]; if (f) f(b.dataset.v, b); });
 sheet.addEventListener('cancel', e => { e.preventDefault(); if (shut) U.close(); });
 sheet.addEventListener('click', e => { if (e.target === sheet && shut) U.close(); });
 const X = `<button class="ic" data-a="close" aria-label="Close">${A.icon('close', 22)}</button>`;
-const head = (t, x = X) => `<div class="shead"><h2>${t}</h2>${x}</div>`;
+const head = (t, x = X) => `<div class="shead"><h2>${t}</h2>${x}</div>`; U.head = head;
 U.toast = (html, cls = '', ms = 2200) => { while (toasts.children.length > 1) toasts.firstChild.remove(); const d = document.createElement('div'); d.className = 'toast ' + cls; d.innerHTML = html; toasts.append(d); setTimeout(() => d.remove(), ms); };
 const gems = n => `${A.icon('gem', 18)}${n.toLocaleString('en')}`;
 
 const badge = (r, s = '') => `<span class="rank" style="color:${RANK_COL[r]}${s}">${RANKS[r]}</span>`; U.badge = badge;
 // ---- choosing a run ----
 U.setup = () => {
-  const L = S().last; if (!SV.open.stage(L.stage)) L.stage = 0; if (!SV.open.load(L.load)) L.load = 0;
+  const L = S().last; if (!SV.open.stage(L.stage)) L.stage = 0; if (!SV.open.pal(L.pal)) L.pal = 'wren'; if (!SV.open.load(L.load)) L.load = 0;
   const show = keep => {
     if (L.endless && !SV.open.endless(L.stage)) L.endless = false; while (!SV.open.diff(L.stage, L.diff)) L.diff--;
     const best = L.endless ? (S().end[L.stage] ? `Best: wave ${S().end[L.stage]}` : 'How far can you go?') : S().clears[L.stage + '-' + L.diff] ? `Cleared. Best ${(S().best[L.stage + '-' + L.diff] || 0).toLocaleString('en')}` : 'Not cleared yet';
-    const run = S().run, x = keep ? box.querySelector('.scroller')?.scrollLeft : null;
+    const run = S().run, x = keep ? box.querySelector('.scroller')?.scrollLeft : 0;
     U.open(`${head('Choose a gate')}
-      <p class="lead">${run ? `Starting here ends your saved run at wave ${run.wave}. You keep its crystals.` : 'Pick a gate, a length and a deck.'}</p>
-      <div class="scroller">${STAGES.map((s, i) => { const ok = SV.open.stage(i); return `<button class="place" data-a="stage" data-v="${i}" aria-pressed="${L.stage === i}" ${ok ? '' : 'disabled'}><canvas data-st="${i}" width="500" height="236"></canvas><div><h3 class="row">${ok ? badge(i, ';width:27px;height:27px;font-size:16px;border-radius:7px') : A.icon('lock', 17)}${s.name}</h3><p>${ok ? s.rule : `Clear ${STAGES[i - 1].name} to open this gate.`}</p></div></button>`; }).join('')}</div>
+      <p class="lead">${run ? `Starting here ends your saved run at wave ${run.wave}. You keep its crystals.` : 'Pick a gate, a length, a partner and a deck.'}</p>
+      ${U.map(L.stage)}${U.place(L.stage)}
       <div class="lab">Length <small>${best}</small></div>
       <div class="seg">${DIFFS.map((d, i) => `<button data-a="diff" data-v="${i}" aria-pressed="${!L.endless && L.diff === i}" ${SV.open.diff(L.stage, i) ? '' : 'disabled'}>${d.name}<small>${SV.open.diff(L.stage, i) ? d.waves + ' waves' : 'Locked'}</small></button>`).join('')}<button data-a="end" aria-pressed="${L.endless}" ${SV.open.endless(L.stage) ? '' : 'disabled'}>Endless<small>${SV.open.endless(L.stage) ? 'No limit' : 'Locked'}</small></button></div>
+      <div class="lab">Partner <small>Comes with you</small></div>${U.pals(L.pal)}
       <div class="lab">Starting deck <small>Each plays differently</small></div>
       <div class="loads">${LOADS.map((s, i) => { const ok = SV.open.load(i); return `<button class="load" data-a="load" data-v="${i}" aria-pressed="${L.load === i}" ${ok ? '' : 'disabled'}><h3 class="row">${ok ? '' : A.icon('lock', 15)}${s.name}</h3>${ok ? s.perk : s.need.text + ' to unlock.'}</button>`; }).join('')}</div>
       <div class="foot stick"><button class="btn go" data-a="go">Enter the gate</button></div>`, {
-      stage: v => { L.stage = +v; au.play('tap'); show(1); }, diff: v => { L.diff = +v; L.endless = false; au.play('tap'); show(1); }, end: () => { L.endless = true; au.play('tap'); show(1); }, load: v => { L.load = +v; au.play('tap'); show(1); },
-      go: () => { U.close(); app().begin({ stage: L.stage, diff: L.endless ? 1 : L.diff, load: L.load, endless: L.endless, ups: S().ups }); },
-    }, { keep, after: b => { b.querySelectorAll('[data-st]').forEach(e => { const g = e.getContext('2d'); g.scale(1.25, 1.25); g.translate(0, 90); A.scene(g, STAGES[e.dataset.st], 0, -90, 400); g.drawImage(A.sprite('mon', STAGES[e.dataset.st].boss, 256), 150, -38, 104, 104); }); const sc = b.querySelector('.scroller'); if (x != null) sc.scrollLeft = x; else { const p = sc.children[L.stage]; sc.scrollLeft = p.offsetLeft - (sc.clientWidth - p.offsetWidth) / 2; } } });
+      stage: v => { L.stage = +v; au.play('tap'); show(1); }, diff: v => { L.diff = +v; L.endless = false; au.play('tap'); show(1); }, end: () => { L.endless = true; au.play('tap'); show(1); }, load: v => { L.load = +v; au.play('tap'); show(1); }, pal: v => { L.pal = v; au.play('tap'); show(1); },
+      go: () => { U.close(); app().begin({ stage: L.stage, diff: L.endless ? 1 : L.diff, load: L.load, endless: L.endless, pal: L.pal, plv: S().talks[L.pal] || 0, ups: S().ups }); },
+    }, { keep, after: b => { U.drawMap(b); b.querySelector('.scroller').scrollLeft = x; } });
   };
   show(0);
 };
@@ -56,11 +59,11 @@ U.daily = () => {
   const past = Object.entries(S().daily).sort().reverse().filter(([k]) => k !== d.date).slice(0, 5);
   U.open(`${head('Daily')}<div class="lab" style="margin-top:10px">Daily quests <small>Count in every run</small></div>
     <div class="list">${SV.questsFor(d.date).map((q, i) => { const v = S().dq?.d === d.date ? S().dq.v[i] : 0, ok = v >= q.n; return `<div class="li ${ok ? 'off' : ''}"><span style="color:${ok ? 'var(--go)' : 'var(--cyan)'}">${A.icon(ok ? 'tick' : 'sword', 22)}</span><span><b>${q.text}</b><div class="bar" style="margin-top:4px"><i style="width:${v / q.n * 100}%"></i></div></span><span class="n">${ok ? 'Done' : `${v}/${q.n}`} ${gems(q.s)}</span></div>`; }).join('')}</div>
-    <div class="lab">Daily gate</div><p class="lead">The same for everyone who plays today. 12 waves in ${STAGES[d.stage].name} with the ${LOADS[d.load].name}. Stats and rank are switched off, so it is a fair contest.</p>
+    <div class="lab">Daily gate</div><p class="lead">The same for everyone who plays today. 12 waves in ${STAGES[d.stage].name} with the ${LOADS[d.load].name} and ${MM.PALS[d.pal].name}. Stats and rank are switched off, so it is a fair contest.</p>
     <div class="list">${tw.map(t => `<div class="li"><span style="color:var(--pink)">${A.icon('bolt', 24)}</span><span><b>${t.name}</b>${t.desc}</span><i></i></div>`).join('')}</div>
     <div class="nums"><div><b>${got ? got.score.toLocaleString('en') : '-'}</b>Best today</div><div><b>${got ? (got.win ? 'Yes' : 'No') : '-'}</b>Cleared today</div><div><b>${Object.values(S().daily).filter(x => x.win).length}</b>Days cleared</div></div>
     ${past.length ? `<div class="lab">Earlier days</div><div class="list">${past.map(([k, v]) => `<div class="li ${v.win ? '' : 'off'}">${A.icon(v.win ? 'tick' : 'cal', 20)}<span>${k}</span><span class="n">${v.score.toLocaleString('en')}</span></div>`).join('')}</div>` : ''}
-    <div class="foot"><button class="btn go" data-a="go">${got ? 'Enter again' : 'Enter the daily gate'}</button></div>`, { go: () => { U.close(); app().begin({ stage: d.stage, diff: 1, load: d.load, seed: d.seed, daily: d.daily, ups: {}, date: d.date }); } });
+    <div class="foot"><button class="btn go" data-a="go">${got ? 'Enter again' : 'Enter the daily gate'}</button></div>`, { go: () => { U.close(); app().begin({ pal: d.pal, stage: d.stage, diff: 1, load: d.load, seed: d.seed, daily: d.daily, ups: {}, date: d.date }); } });
 };
 
 // ---- rewards ----
@@ -87,7 +90,7 @@ U.reward = () => {
 };
 
 // Raising a fallen monster, then the hunter's skill, then the reward: one sheet at a time.
-U.next = () => { const run = app().run; if (!run || run.phase !== 'reward') return; run.raise ? U.raise() : run.picks && run.skillOpts ? U.skill() : U.reward(); };
+U.next = () => { const run = app().run; if (!run || run.phase !== 'reward') return; run.raise ? U.raise() : run.picks && run.skillOpts ? U.skill() : run.doors ? U.doors() : run.tale ? U.event() : U.reward(); };
 const shadeLine = (run, k, lv) => { const q = C.shadeStats(run, { k, lv }, app().foe?.hp || 1, app().foe?.dmg || 1); return `Damage ${MM.draw.fmt(q.atk)}, health ${MM.draw.fmt(q.maxHp)}.`; };
 U.raise = () => {
   const run = app().run, full = run.shades.length >= C.lim.shades(run), low = full && run.shades.reduce((a, b) => b.lv < a.lv ? b : a);
@@ -155,8 +158,9 @@ U.over = (r, extra) => {
   toasts.replaceChildren();
   U.open(`<div class="banner ${o.win ? 'gold' : 'bad'}"><div class="row">${A.img('hero', 'you' + run.rank, 78)}</div><h2>${o.win ? 'Gate cleared' : run.endless || run.gaveUp ? 'Out of the gate' : 'The barrier broke'}</h2><p>${o.win ? `${STAGES[run.stage].name} is closed. You reached level ${run.hunter.lv}.` : `You held ${o.waves} ${o.waves === 1 ? 'wave' : 'waves'}. You reached level ${run.hunter.lv}. Spend your crystals and go again.`}</p></div>
     <div class="nums"><div><b>${o.waves}</b>Waves</div><div><b>${o.score.toLocaleString('en')}</b>${extra.best ? 'New best' : 'Score'}</div><div><b>+${extra.gems}</b>Crystals</div></div>
+    ${run.pal ? `<div class="quote">${U.face(run.pal, 62)}<p>${o.win ? MM.PALS[run.pal].win : MM.PALS[run.pal].lose}</p></div>` : ''}
     ${extra.news.length ? `<div class="list">${extra.news.map(n => `<div class="li"><span style="color:var(--go)">${A.icon(n[0], 24)}</span><span><b>${n[1]}</b>${n[2]}</span><i></i></div>`).join('')}</div>` : ''}
-    ${top.length ? `<div class="lab">Who did the work <small>by damage</small></div>${top.map(([f, n]) => `<div class="hbar">${f === 'you' ? A.img('hero', 'you' + run.rank, 38) : f === 'shade' ? A.img('shade', run.shades[0]?.k || 'goblin', 38) : A.img('hero', f, 38)}<div><span><b>${f === 'you' ? 'You' : f === 'shade' ? 'Your shades' : FORMS[f].name}</b>${MM.draw.fmt(n)}</span><div class="bar"><i style="width:${n / mx * 100}%"></i></div></div></div>`).join('')}` : ''}
+    ${top.length ? `<div class="lab">Who did the work <small>by damage</small></div>${top.map(([f, n]) => `<div class="hbar">${f === 'pal' ? U.face(run.pal || 'wren', 38) : f === 'you' ? A.img('hero', 'you' + run.rank, 38) : f === 'shade' ? A.img('shade', run.shades[0]?.k || 'goblin', 38) : A.img('hero', f, 38)}<div><span><b>${f === 'pal' ? MM.PALS[run.pal || 'wren'].short : f === 'you' ? 'You' : f === 'shade' ? 'Your shades' : FORMS[f].name}</b>${MM.draw.fmt(n)}</span><div class="bar"><i style="width:${n / mx * 100}%"></i></div></div></div>`).join('')}` : ''}
     <p class="lead" style="margin:14px 0 0">${st.spins} spins, ${st.lines} lines, best spin ${st.best} ${st.best === 1 ? 'line' : 'lines'}, ${st.kills} monsters, ${st.fused} fusions.</p>
     <div class="foot stick"><button class="btn go" data-a="again">${o.win && !run.daily ? 'Next run' : 'Try again'}</button><button class="btn" data-a="ups">Stats</button><button class="btn" data-a="home">Main menu</button></div>`, {
     again: () => { shut = null; U.close(); app().home(); run.daily ? U.daily() : U.setup(); }, ups: () => { shut = null; U.close(); app().home(); U.upgrades(); }, home: () => { shut = null; U.close(); app().home(); },
@@ -181,7 +185,7 @@ U.book = (tab = 'hero') => {
   const rows = {
     hero: () => heroes.sort((a, b) => a.star - b.star || 0).map(f => li(s.seen[f.id], 'hero', f.id, f.name, f.star === 5 ? (s.seen[f.id] ? 'Legend. ' + f.desc : 'Line up 3 wild runes.') : stars(f.star) + (s.seen[f.id] ? f.desc : f.star === 1 ? `Line up 3 ${FAM[f.fam].name} runes.` : `Raise ${FAM[f.fam].name} to ${f.star} stars.`))).join(''),
     fuse: () => fus.map(f => li(s.seen[f.id], 'hero', f.id, f.name, `${FAM[f.fam].name} + ${FAM[f.fam2].name}, both at 2 stars.${s.seen[f.id] ? '<br>' + f.desc : ''}`)).join(''),
-    mon: () => Object.entries(MONS).map(([k, g]) => li(s.mons[k], 'mon', k, g.name, s.mons[k] ? g.desc : g.boss ? 'A boss.' : `Appears from wave ${g.from}.`)).join(''),
+    mon: () => Object.entries(MONS).map(([k, g]) => li(s.mons[k], 'mon', k, g.name, s.mons[k] ? `${g.desc}<br><i>${MM.MON_LORE[k]}</i>` : g.boss ? 'A boss.' : `Appears from wave ${g.from}.`)).join(''),
     relic: () => Object.entries(RELICS).sort((a, b) => a[1].r - b[1].r).map(([k, c]) => `<div class="li ${s.relics[k] ? '' : 'off'}"><span style="color:${['', 'var(--cyan)', 'var(--violet)', 'var(--go)'][c.r]}">${A.icon(s.relics[k] ? relicIcon(k) : 'lock', 26)}</span><span><b>${s.relics[k] ? c.name : 'Not found yet'}</b>${s.relics[k] ? c.desc : ''}</span><span class="rar">${['', 'Common', 'Rare', 'Legendary'][c.r]}</span></div>`).join(''),
   };
   U.open(`${head('Codex')}<p class="lead">${n[tab][0]} of ${n[tab][1]} found.</p><div class="seg" style="margin-bottom:12px">${Object.keys(T).map(k => `<button data-a="tab" data-v="${k}" aria-pressed="${k === tab}">${T[k]}<small>${n[k][0]}/${n[k][1]}</small></button>`).join('')}</div><div class="list">${rows[tab]()}</div>`, { tab: v => { au.play('tap'); U.book(v); } });
@@ -198,18 +202,24 @@ U.settings = () => U.open(`${head('Settings')}${settingRows()}
   <div class="lab">Save code</div><p class="lead" id="codehelp">Your progress is saved on this device. Copy this code to move it to another one, or paste a code here.</p>
   <textarea id="code" aria-label="Save code" spellcheck="false">${SV.code()}</textarea>
   <div class="foot"><button class="btn sm" data-a="copy">Copy code</button><button class="btn sm" data-a="paste">Use pasted code</button><button class="btn sm" data-a="wipe">Start over</button></div>
-  <p class="lead" style="margin-top:16px">Keys: <kbd>S</kbd> spin, <kbd>1</kbd> to <kbd>9</kbd> hold, <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> nudge, <kbd>F</kbd> start the wave, <kbd>D</kbd> Overdrive, <kbd>X</kbd> speed, <kbd>P</kbd> pause.</p>`, {
-  ...settingActs(),
+  <div class="foot">${document.fullscreenEnabled ? `<button class="btn sm" data-a="full">${document.fullscreenElement ? 'Leave full screen' : 'Full screen'}</button>` : ''}<button class="btn sm" data-a="credits">Credits and privacy</button>${MM.DESKTOP ? '<button class="btn sm" data-a="quit">Quit game</button>' : ''}</div>
+  <p class="lead" style="margin-top:16px">Keys: <kbd>S</kbd> spin, <kbd>1</kbd> to <kbd>9</kbd> hold, <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> nudge, <kbd>F</kbd> start the wave, <kbd>D</kbd> Overdrive, <kbd>A</kbd> partner, <kbd>X</kbd> speed, <kbd>P</kbd> pause.</p>`, {
+  ...settingActs(), credits: () => U.credits(), quit: () => { app().save(); window.close(); },
+  full: () => { au.play('tap'); (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).then(() => U.close(), () => U.toast('Full screen is not allowed here')); },
   copy: () => { const t = $('#code'); t.select(); const ok = () => U.toast('Code copied'), no = () => U.toast('The code is selected. Copy it with your keyboard or the menu.'); navigator.clipboard?.writeText ? navigator.clipboard.writeText(t.value).then(ok, no) : no(); },
   paste: () => { const o = SV.decode($('#code').value); const h = $('#codehelp'); if (!o) { h.textContent = 'That code did not work. Check that you copied all of it, starting with GS1.'; h.style.color = 'var(--pink)'; au.play('no'); return; } o.run = S().run; app().swap(o); U.close(); U.toast('Progress loaded', 'gold'); },
   wipe: () => U.open(`${head('Start over?', '')}<p class="lead">This removes all progress: crystals, stats, rank, awards and the codex. It cannot be undone, so copy your save code first if you are unsure.</p><div class="foot"><button class="btn red" data-a="yes">Remove everything</button><button class="btn" data-a="no">Keep my progress</button></div>`, { yes: () => { const n = SV.fresh(); n.set = { ...S().set }; app().swap(n); U.close(); U.toast('Fresh start'); }, no: () => U.settings() }),
 });
+U.credits = () => U.open(`${head('Credits and privacy')}<div class="opts"><div class="placeinfo"><h3>Made with</h3><p>The code, drawings, story, music and sound of Gatespin were made with the help of AI (Claude by Anthropic) and directed and published by a person. Every picture is drawn by the game while you play, and every sound is played by a small synthesiser inside it.</p></div>
+  <div class="placeinfo"><h3>Fonts</h3><p>Chakra Petch by Cadson Demak and Exo 2 by Natanael Gama and others, used under the SIL Open Font Licence 1.1.</p></div>
+  <div class="placeinfo"><h3>Privacy</h3><p>Your progress stays on your device${globalThis.claude?.use ? ', with a private copy in your own Claude account' : ''}. The game has no adverts, no tracking, no accounts and nothing to buy inside it.</p></div></div><div class="foot"><button class="btn go" data-a="back">Back</button></div>`, { back: () => { au.play('tap'); U.settings(); } });
 U.help = back => U.open(`${head('How to play', back ? '' : X)}<ul class="how">
   <li>${A.img('sym', 'archer', 54)}<span><b>Spin to summon</b>Three of a kind in any row, column or diagonal summons that hero. The bright star rune is wild. Each spin in a wave costs more than the last.</span></li>
   <li>${A.img('sym', 'wild', 54)}<span><b>Bend your luck</b>Tap runes to hold them. The top row shows what comes next: tap it to pull that reel down one step. Empty spins charge a free summon, which gives you any hero you like.</span></li>
   <li>${A.img('hero', 'guardA2', 54)}<span><b>Merge to grow</b>Drag a hero onto its own class. 2 merges earn a second star, 4 more a third. Any other hero counts for half. Traits pass along.</span></li>
   <li>${A.img('hero', 'archer_guard', 54)}<span><b>Fuse two classes</b>Drag a hero with 2 stars onto one from another class. There are 15 fusions, and each keeps the bonds of both.</span></li>
   <li>${A.img('hero', 'you1', 54)}<span><b>Level up</b>You fight too. Kills give experience, and every second level gives a skill. When your portrait glows, tap it for Overdrive.</span></li>
+  <li>${A.img('pal', 'wren', 54)}<span><b>Bring a partner</b>Lines charge your partner's power. When their portrait glows in a fight, tap it. Win on 3 spins in a row and the next spin is free.</span></li>
   <li>${A.img('shade', 'knight', 54)}<span><b>Raise the fallen</b>After an elite or a boss, one monster joins you as a shade and fights in front.</span></li>
   <li>${A.img('mon', 'goblin', 54)}<span><b>Hold the barrier</b>Tanks go in front, the rest behind. Heroes that fall come back next wave. You can still spin, merge and swap while monsters attack.</span></li>
   <li>${A.img('sym', 'coin', 54)}<span><b>Save a little</b>After each wave you earn 1 coin of interest for every 10 you kept, up to 10.</span></li></ul>

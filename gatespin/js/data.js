@@ -215,13 +215,13 @@ const STAGES = [
   { id: 'harbour',rank: 'D', name: 'Sunken Harbour', boss: 'titan',     pow: 1.35, rule: 'High tide floods a lane for a few seconds. Everything in it moves slower.', like: ['bigslime','spider','goblin'], pal: ['#0c2438','#1b5a72','#8ff0d8','#ff8f5a','#58ffd0'] },
   { id: 'metro',  rank: 'C', name: 'Dead Metro',     boss: 'conductor', pow: 1.75, rule: 'A dead train runs down a marked lane and hits everyone in it.', like: ['hound','knight','ogre'], pal: ['#231628','#51304f','#ffc46b','#e8503f','#ff7de0'] },
   { id: 'spire',  rank: 'B', name: 'Storm Spire',    boss: 'queen',     pow: 2.25, rule: 'Lightning strikes the toughest monster and energises one hero.', like: ['beetle','bat','drummer'], pal: ['#1a2440','#41557f','#ffe66b','#7a8cff','#a6d8ff'] },
-  { id: 'keep',   rank: 'A', name: 'Blood Moon Keep',boss: 'dragon',    pow: 2.8,  rule: 'Monsters that fall in the moonlit lane get back up once.', like: ['knight','shaman','bat'], pal: ['#2a0f24','#5e2140','#ff9b7a','#ff4a5a','#ff5a7d'] },
-  { id: 'throne', rank: 'S', name: 'Hollow Throne',  boss: 'king',      pow: 3.05, rule: 'Rifts tear open in a marked lane and more monsters step out.', like: ['knight','ogre','beetle'], pal: ['#0d0a22','#2e2260','#c9b6ff','#6a48e0','#b07bff'] },
+  { id: 'keep',   rank: 'A', name: 'Blood Moon Keep',boss: 'dragon',    pow: 3.0,  rule: 'Monsters that fall in the moonlit lane get back up once.', like: ['knight','shaman','bat'], pal: ['#2a0f24','#5e2140','#ff9b7a','#ff4a5a','#ff5a7d'] },
+  { id: 'throne', rank: 'S', name: 'Hollow Throne',  boss: 'king',      pow: 3.3,  rule: 'Rifts tear open in a marked lane and more monsters step out.', like: ['knight','ogre','beetle'], pal: ['#0d0a22','#2e2260','#c9b6ff','#6a48e0','#b07bff'] },
 ];
 const DIFFS = [
   { id: 'easy',   name: 'Scout',     waves: 10, hp: 1,    dmg: 1,    gems: 1 },
   { id: 'normal', name: 'Raid',      waves: 15, hp: 1.35, dmg: 1.15, gems: 1.6 },
-  { id: 'hard',   name: 'Nightmare', waves: 20, hp: 1.5, dmg: 1.28, gems: 2.4 },
+  { id: 'hard',   name: 'Nightmare', waves: 20, hp: 1.62, dmg: 1.34, gems: 2.4 },
 ];
 
 // Starting decks. Each one changes how a run is played.
@@ -317,6 +317,12 @@ const ACH = [
   { id: 'kill5000', name: 'Extinction event', desc: 'Defeat 5,000 monsters', s: 40 },
   { id: 'daily', name: 'Daily habit', desc: 'Clear a daily gate', s: 10 },
   { id: 'orders20', name: 'Quest board', desc: 'Complete 20 quests', s: 12 },
+  { id: 'hot6', name: 'Hot hand', desc: 'Win a line on 6 spins in a row', s: 10 },
+  { id: 'pal1', name: 'Better together', desc: "Use a partner's power", s: 4 },
+  { id: 'talk3', name: 'First name terms', desc: 'Hear all 3 talks of one partner', s: 20 },
+  { id: 'talkall', name: 'Everybody on board', desc: 'Hear every talk of every partner', s: 60 },
+  { id: 'endclose', name: 'The gate closes', desc: 'Close the last gate for good', s: 25 },
+  { id: 'endname', name: 'A name', desc: 'Buy back one name', s: 25 },
   { id: 'allloads', name: 'Master of all', desc: 'Win with all 6 starting decks', s: 50 },
 ];
 
