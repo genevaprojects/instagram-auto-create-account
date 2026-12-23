@@ -176,6 +176,7 @@ button.chip::after { content: ''; position: absolute; inset: -6px 0; }
 .quote { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 10px; align-items: center; background: var(--card); border-radius: 14px; padding: 4px 14px 4px 6px; margin-bottom: 12px; font-size: 16px; }
 
 /* Sheets */
+#sheet:focus-visible, #sheet #sheet-in:focus-visible { outline: none; box-shadow: none; }
 #sheet { width: min(640px, 100vw); max-width: none; max-height: none; height: fit-content; border: 0; padding: 0; margin: auto auto 0; background: transparent; color: var(--text); overflow: visible; }
 #sheet::backdrop { background: rgba(5, 6, 24, .78); }
 #sheet-in { max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 20px); overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border: 2px solid var(--cyan); border-bottom: 0; border-radius: 18px 18px 0 0; box-shadow: 0 0 34px rgba(95,227,255,.3); padding: 18px 16px calc(env(safe-area-inset-bottom, 0px) + 20px); }
