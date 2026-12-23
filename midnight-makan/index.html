@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Midnight Makan</title>
+<meta name="claude:search" content="Midnight Makan is a browser game: a slot machine mixed with tower defense and auto battler. Spin a 3x3 food stall machine, match lines to cook dishes, feed and fuse them into 48 characters, and defend a night market stall from hungry ghosts. It has five stages, endless and daily modes, upgrades and a cookbook to complete. Drawn cartoon food on a teal night street with a red machine. Roguelite, similar in genre to Slotbound and Luck be a Landlord.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f3f47">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;700;800;900&display=swap">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<main id="home" hidden>
+  <canvas id="poster" aria-hidden="true"></canvas>
+  <div class="title"><h1>Midnight Makan</h1><p>Spin the stall. Cook the crew. Feed no ghosts.</p></div>
+  <nav id="menu" aria-label="Main menu"></nav>
+</main>
+<main id="game" hidden>
+  <header id="hud"></header>
+  <section id="field" aria-label="Battlefield">
+    <canvas id="cv"></canvas>
+    <div id="over"></div>
+  </section>
+  <section id="machine" aria-label="Food stall machine"></section>
+  <div id="card" aria-live="polite"></div>
+</main>
+<dialog id="sheet" aria-labelledby="sheet-title"><div id="sheet-in"></div></dialog>
+<div id="toasts" role="status" aria-live="polite"></div>
+<div id="tip" hidden></div>
+<noscript>Midnight Makan needs JavaScript to run.</noscript>
+<script src="js/data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/art.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/save.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/menus.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
