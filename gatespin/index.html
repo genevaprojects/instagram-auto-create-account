@@ -2,17 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Midnight Makan</title>
-<meta name="claude:search" content="Midnight Makan is a browser game: a slot machine mixed with tower defense and auto battler. Spin a 3x3 food stall machine, match lines to cook dishes, feed and fuse them into 48 characters, and defend a night market stall from hungry ghosts. It has five stages, endless and daily modes, upgrades and a cookbook to complete. Drawn cartoon food on a teal night street with a red machine. Roguelite, similar in genre to Slotbound and Luck be a Landlord.">
+<title>Gatespin</title>
+<meta name="claude:search" content="Gatespin is a browser game: a rune machine mixed with an auto battler and tower defense. The lowest ranked hunter spins a broken machine to summon heroes, levels up from rank E to S, and raises defeated monsters as shades. Six gates from a neon city to a hollow throne, 48 heroes, 15 fusions, 16 skills, 46 relics, endless mode, daily gates and daily quests. Dark fantasy look in indigo, cyan and amber. Roguelite, similar in genre to Slotbound and Luck be a Landlord.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f3f47">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;700;800;900&display=swap">
+<meta name="theme-color" content="#0b0d22">
+<link rel="artifact-thumbnail" href="thumb.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@700&family=Exo+2:wght@600;700;800;900&display=swap">
 <link rel="stylesheet" href="css/game.css">
 </head>
 <body>
 <main id="home" hidden>
   <canvas id="poster" aria-hidden="true"></canvas>
-  <div class="title"><h1>Midnight Makan</h1><p>Spin the stall. Cook the crew. Feed no ghosts.</p></div>
+  <div class="title"><h1>Gatespin</h1><p>The weakest hunter. The luckiest spin.</p></div>
   <nav id="menu" aria-label="Main menu"></nav>
 </main>
 <main id="game" hidden>
@@ -20,14 +21,15 @@
   <section id="field" aria-label="Battlefield">
     <canvas id="cv"></canvas>
     <div id="over"></div>
+    <button id="me" data-b="me"></button>
   </section>
-  <section id="machine" aria-label="Food stall machine"></section>
+  <section id="machine" aria-label="Rune machine"></section>
   <div id="card" aria-live="polite"></div>
 </main>
 <dialog id="sheet" aria-labelledby="sheet-title"><div id="sheet-in"></div></dialog>
 <div id="toasts" role="status" aria-live="polite"></div>
 <div id="tip" hidden></div>
-<noscript>Midnight Makan needs JavaScript to run.</noscript>
+<noscript>Gatespin needs JavaScript to run.</noscript>
 <script src="js/data.js"></script>
 <script src="js/core.js"></script>
 <script src="js/battle.js"></script>

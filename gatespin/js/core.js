@@ -1,14 +1,15 @@
-// Run logic: reels, dishes, feeding, fusing, rewards, meta progress.
+// Run logic: reels, heroes, merging, fusing, your hunter, shades, rewards.
 // No DOM here, so the test bots and the page use the same rules.
 (() => {
 const MM = globalThis.MM;
-const { FAMS, SYMS, FAM, FLAV, FLAV_AT, FORMS, FUSE, CHEFS, TRAITS, CHARMS, STAGES, DIFFS, STALLS, ORDERS, UPS, DAILY } = MM;
+const { FAMS, SYMS, FAM, BOND, BOND_AT, FORMS, FUSE, LEGENDS, TRAITS, SKILLS, RELICS, MONS, STAGES, DIFFS, LOADS, ORDERS, UPS, DAILY } = MM;
 
 const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
 const EVO = { 1: 2, 2: 4 };       // feed points to the next star
 const LV = 3;                      // feed points per level after that
-const POT = 4;                     // spins without a line before the pot serves
-const BENCH = 5, CELLS = 8;
+const GIFT = 4;                     // spins without a line before the gift serves
+const BENCH = 5, CELLS = 8, SHADES = 5;
+const xpNeed = lv => 4 + lv;        // hunter: about one level a wave
 
 // Seeded random numbers. State lives in the run so a save replays the same way.
 function rnd(run) {
@@ -41,9 +42,10 @@ function mods(run) {
   if (run._m) return run._m;
   const m = {};
   const add = (src, k = 1) => { for (const x in src) m[x] = (m[x] || 0) + src[x] * k; };
-  add(STALLS[run.stall].m);
+  add(LOADS[run.load].m);
   for (const u of UPS) if (run.ups[u.id]) add(u.m, run.ups[u.id]);
-  for (const c of run.charms) add(CHARMS[c].m);
+  for (const c of run.relics) add(RELICS[c].m);
+  for (const k in run.hunter.skills) add(SKILLS[k].m, run.hunter.skills[k]);
   for (const d of run.daily || []) add(DAILY.find(x => x.id === d).m);
   Object.defineProperty(run, '_m', { value: m, writable: true, configurable: true, enumerable: false });
   return m;
@@ -55,8 +57,9 @@ const lim = {
   holds: run => Math.max(0, 2 + M(run, 'holds')),
   nudges: run => Math.max(0, 1 + M(run, 'nudges')),
   hands: run => Math.min(CELLS, Math.max(2, 4 + M(run, 'hands') + run.table)),
-  pot: run => Math.max(2, POT - M(run, 'pot')),
-  stall: run => Math.max(5, 20 + M(run, 'stall')),
+  shades: run => Math.max(1, Math.min(SHADES, 2 + M(run, 'shades'))),
+  gift: run => Math.max(2, GIFT - M(run, 'gift')),
+  wall: run => Math.max(5, 20 + M(run, 'wall')),
   interest: run => Math.max(0, 10 + M(run, 'interest')),
   spin: run => {
     if (run.spins < M(run, 'free')) return 0;
@@ -67,36 +70,38 @@ const lim = {
 
 // ---------- run ----------
 function newRun(o) {
-  const st = STALLS[o.stall || 0];
+  const st = LOADS[o.load || 0];
   const run = {
     v: 1, rs: hash(o.seed ?? Math.random()), seed: o.seed ?? null,
-    stage: o.stage || 0, diff: o.diff || 0, stall: o.stall || 0, endless: !!o.endless,
+    stage: o.stage || 0, diff: o.diff || 0, load: o.load || 0, endless: !!o.endless,
     daily: o.daily || null, ups: { ...(o.ups || {}) },
     wave: 1, phase: 'prep', coins: 0, hp: 0, table: 0,
-    pantry: { ...st.pantry }, smoke: 0, grid: null, peek: null, cooked: [], held: [],
+    deck: { ...st.deck }, curse: 0, grid: null, peek: null, used: [], held: [],
     spins: 0, nudges: 0, dry: 0, firstLine: false,
     board: Array(CELLS).fill(null), bench: Array(BENCH).fill(null), uid: 1,
-    charms: [], offer: null, rerolls: 0, freeRerolls: 0, order: null, orderIdx: -1,
+    relics: [], hunter: { lv: 1, xp: 0, skills: {} }, rank: o.rank || 0, picks: 0, skillOpts: null, shades: [], fallen: [], raise: null, ult: 0,
+    offer: null, rerolls: 0, freeRerolls: 0, order: null, orderIdx: -1,
     stats: { spins: 0, lines: 0, kills: 0, fused: 0, fed: 0, orders: 0, best: 0, dmg: {}, bossKills: 0, cleanRow: 0, maxField: 0, stolen: 0 },
     seen: [], ev: [], over: null,
   };
   run.coins = 62 + M(run, 'startCoin');
-  run.pantry.chilli += M(run, 'startChilli');
-  run.hp = lim.stall(run);
+  run.deck.wild += M(run, 'startWild');
+  run.hp = lim.wall(run);
   run.freeRerolls = M(run, 'rerolls');
   run.nudges = lim.nudges(run);
-  // The pot starts full, so a run never opens with nothing to serve.
-  run.dry = lim.pot(run);
+  if (st.shade) run.shades.push({ k: st.shade, lv: 1 });
+  // The gift starts full, so a run never opens with nothing to serve.
+  run.dry = lim.gift(run);
   fillReels(run);
   newOrder(run);
-  if (M(run, 'heirloom')) { run.offer = { kind: 'heirloom', opts: charmOpts(run, 3) }; run.phase = 'reward'; }
+  if (M(run, 'heirloom')) { run.offer = { kind: 'heirloom', opts: relicOpts(run, 3) }; run.phase = 'reward'; }
   return run;
 }
 const waves = run => run.endless ? Infinity : run.daily ? 12 : DIFFS[run.diff].waves;
 const waveKind = (run, w = run.wave) => {
   if (!run.endless && w === waves(run)) return 'boss';
   if (w % 10 === 0) return 'boss';
-  return w % 5 === 0 ? 'elite' : 'wave';
+  return w === 3 || w % 5 === 0 ? 'elite' : 'wave'; // an early elite, so the first shade comes early
 };
 
 function newOrder(run) {
@@ -107,23 +112,23 @@ function newOrder(run) {
 }
 
 // ---------- reels ----------
-const table = run => run.smoke ? { ...run.pantry, smoke: run.smoke } : run.pantry;
+const table = run => run.curse ? { ...run.deck, curse: run.curse } : run.deck;
 const draw = run => weighted(run, table(run));
 function fillReels(run) {
   run.grid = Array.from({ length: 9 }, () => draw(run));
   run.peek = [0, 1, 2].map(() => draw(run));
   // Never open a wave on a line that was not paid for.
   for (let g = 0; g < 30 && wins(run.grid).length; g++) run.grid = Array.from({ length: 9 }, () => draw(run));
-  run.cooked = []; run.held = [];
+  run.used = []; run.held = [];
 }
 
 function wins(grid) {
   const out = [];
   LINES.forEach((cells, i) => {
     const s = cells.map(c => grid[c]);
-    if (s.includes('smoke')) return;
-    const real = s.filter(x => x !== 'chilli');
-    if (!real.length) out.push({ i, cells, sym: 'chef', wild: true });
+    if (s.includes('curse')) return;
+    const real = s.filter(x => x !== 'wild');
+    if (!real.length) out.push({ i, cells, sym: 'legend', wild: true });
     else if (real.every(x => x === real[0])) out.push({ i, cells, sym: real[0], wild: real.length < 3 });
   });
   return out;
@@ -131,7 +136,7 @@ function wins(grid) {
 
 const canSpin = run => (run.phase === 'prep' || run.phase === 'battle') && run.coins >= lim.spin(run);
 function toggleHold(run, i) {
-  if (run.cooked.includes(i) || run.grid[i] === 'smoke') return false;
+  if (run.used.includes(i) || run.grid[i] === 'curse') return false;
   const k = run.held.indexOf(i);
   if (k >= 0) { run.held.splice(k, 1); return true; }
   if (run.held.length >= lim.holds(run)) return false;
@@ -159,11 +164,11 @@ function nudge(run, col) {
 
 function settle(run, how) {
   let lines = wins(run.grid);
-  // A nudge never pays twice for a line that was already cooked and did not change.
+  // A nudge never pays twice for a line that was already used and did not change.
   if (how.col != null) lines = lines.filter(l => l.cells.some(c => c % 3 === how.col));
-  const res = { lines, dishes: [], coins: 0, chef: false, held: how.held, col: how.col, cost: how.cost, tier: 0 };
+  const res = { lines, heroes: [], coins: 0, legend: false, held: how.held, col: how.col, cost: how.cost, tier: 0 };
   run.held = [];
-  run.cooked = [...new Set(lines.flatMap(l => l.cells))];
+  run.used = [...new Set(lines.flatMap(l => l.cells))];
   const n = lines.length;
   if (n) {
     run.dry = 0; run.stats.lines += n; run.stats.best = Math.max(run.stats.best, n);
@@ -177,37 +182,38 @@ function settle(run, how) {
     lines.forEach((l, i) => {
       if (l.sym === 'coin') { res.coins += 34 * (1 + M(run, 'coinMul')); return; }
       const two = starred && (n < 3 || i === 0) || rnd(run) < M(run, 'star2');
-      const cook = () => res.dishes.push(l.sym === 'chef' ? pick(run, CHEFS) : two ? l.sym + pick(run, ['A2', 'B2']) : l.sym);
-      cook();
-      if (l.sym !== 'chef' && rnd(run) < M(run, 'double')) res.dishes.push(l.sym);
-      if (!run.firstLine && M(run, 'firstExtra') && l.sym !== 'chef') res.dishes.push(l.sym);
+      const call = () => res.heroes.push(l.sym === 'legend' ? pick(run, LEGENDS) : two ? l.sym + pick(run, ['A2', 'B2']) : l.sym);
+      call();
+      if (l.sym !== 'legend' && rnd(run) < M(run, 'double')) res.heroes.push(l.sym);
+      if (!run.firstLine && M(run, 'firstExtra') && l.sym !== 'legend') res.heroes.push(l.sym);
       run.firstLine = true;
     });
-    if (n >= 3 && M(run, 'goldwok') || n >= 6) res.dishes.push(pick(run, CHEFS));
+    if (n >= 3 && M(run, 'crown') || n >= 6) res.heroes.push(pick(run, LEGENDS));
+    if (run.phase === 'battle') charge(run, 12 * n);
   } else if (how.spun) {
     run.dry++;
-    if (run.dry >= lim.pot(run)) emit(run, 'potfull');
+    if (run.dry >= lim.gift(run)) emit(run, 'giftfull');
   }
   res.tier = n;
   run.coins += res.coins;
-  res.placed = res.dishes.map(f => arrive(run, f));
-  checkFlav(run);
+  res.placed = res.heroes.map(f => arrive(run, f));
+  checkBond(run);
   return res;
 }
 
-// The simmer pot: after enough dry spins the player simply picks a dish.
-const potReady = run => run.dry >= lim.pot(run);
-function potChoices(run) {
-  const fams = FAMS.slice().sort((a, b) => run.pantry[b] - run.pantry[a]);
+// The free summon: after enough empty spins the player simply picks a hero.
+const giftReady = run => run.dry >= lim.gift(run);
+function giftChoices(run) {
+  const fams = FAMS.slice().sort((a, b) => run.deck[b] - run.deck[a]);
   return fams;
 }
-function servePot(run, fam) {
-  if (!potReady(run) || !FAMS.includes(fam)) return null;
+function takeGift(run, fam) {
+  if (!giftReady(run) || !FAMS.includes(fam)) return null;
   run.dry = 0;
   return arrive(run, fam);
 }
 
-// ---------- dishes ----------
+// ---------- heroes ----------
 function newUnit(run, f) {
   const u = { id: run.uid++, f, xp: 0, lv: 0, mass: f === FORMS[f].fam ? 1 : FORMS[f].star === 2 ? 3 : FORMS[f].star >= 4 ? 7 : 1, tr: [] };
   let n = 1 + M(run, 'traits') + (rnd(run) < M(run, 'trait2') ? 1 : 0);
@@ -222,7 +228,7 @@ const isMelee = f => { const F = FORMS[f]; const r = F.base ? F.base.rng : FAM[F
 
 function arrive(run, f) {
   const u = newUnit(run, f);
-  if (FORMS[f].chef) emit(run, 'chef', 1, f);
+  if (FORMS[f].legend) emit(run, 'legend', 1, f);
   if (FORMS[f].star === 2) emit(run, 'star2');
   // Field it if there is room: tanks and smashers in front, the rest behind.
   if (fielded(run) < lim.hands(run)) {
@@ -246,7 +252,7 @@ function move(run, a, b) {
   if (!u || (a.z === b.z && a.i === b.i)) return false;
   if (a.z === 'bench' && b.z === 'board' && !v && fielded(run) >= lim.hands(run)) return false;
   run[b.z][b.i] = u; run[a.z][a.i] = v;
-  checkFlav(run);
+  checkBond(run);
   return true;
 }
 
@@ -281,9 +287,9 @@ function feed(run, a, b) {
   for (const t of food.tr) if (t !== 'filling' && eater.tr.length < 3 && !eater.tr.includes(t)) { eater.tr.push(t); got.push(t); }
   gain(run, eater, pts);
   run.stats.fed++; emit(run, 'feed');
-  // Two star dishes have one way up, so it happens at once.
+  // Two star heroes have one way up, so it happens at once.
   if (evoReady(eater) && FORMS[eater.f].star === 2) evolve(run, eater, 0);
-  checkFlav(run);
+  checkBond(run);
   return { pts, got, eater, evolve: evoReady(eater) };
 }
 function evolve(run, u, i) {
@@ -296,7 +302,7 @@ function evolve(run, u, i) {
   emit(run, FORMS[id].star === 2 ? 'star2' : 'star3');
   u.mass -= left; if (left > 0) gain(run, u, left);
   if (evoReady(u) && FORMS[u.f].star === 2) evolve(run, u, 0);
-  checkFlav(run);
+  checkBond(run);
   return true;
 }
 function fuse(run, a, b) {
@@ -312,34 +318,34 @@ function fuse(run, a, b) {
   if (!run.seen.includes(id)) run.seen.push(id);
   run.stats.fused++;
   emit(run, 'fuse', 1, id);
-  checkFlav(run);
+  checkBond(run);
   return y;
 }
 
-// ---------- flavours ----------
-const flavOf = f => { const F = FORMS[f]; if (F.fl) return F.fl; const s = [...FAM[F.fam].fl]; if (F.fam2) for (const x of FAM[F.fam2].fl) if (!s.includes(x)) s.push(x); return s; };
-function flavours(run) {
+// ---------- bonds ----------
+const bondOf = f => { const F = FORMS[f]; if (F.fl) return F.fl; const s = [...FAM[F.fam].fl]; if (F.fam2) for (const x of FAM[F.fam2].fl) if (!s.includes(x)) s.push(x); return s; };
+function bonds(run) {
   const out = {};
-  for (const k in FLAV) out[k] = new Set();
-  for (const u of run.board) if (u) for (const k of flavOf(u.f)) out[k].add(u.f);
+  for (const k in BOND) out[k] = new Set();
+  for (const u of run.board) if (u) for (const k of bondOf(u.f)) out[k].add(u.f);
   const r = {};
-  for (const k in FLAV) { const n = out[k].size; r[k] = { n, tier: n >= FLAV_AT[1] ? 2 : n >= FLAV_AT[0] ? 1 : 0 }; }
+  for (const k in BOND) { const n = out[k].size; r[k] = { n, tier: n >= BOND_AT[1] ? 2 : n >= BOND_AT[0] ? 1 : 0 }; }
   return r;
 }
-function checkFlav(run) { const f = flavours(run); for (const k in f) if (f[k].tier === 2) { emit(run, 'flav4'); break; } }
+function checkBond(run) { const f = bonds(run); for (const k in f) if (f[k].tier === 2) { emit(run, 'bond4'); break; } }
 
-// Final numbers for one dish in its place.
+// Final numbers for one hero in its place.
 function stats(run, u, cell = 4) {
   const F = FORMS[u.f], B = F.base || FAM[F.fam], fa = F.base ? {} : FAM[F.fam];
   const g = k => F[k] ?? fa[k] ?? 0;
   const T = {}; for (const t of u.tr) for (const k in TRAITS[t].m) T[k] = (T[k] || 0) + TRAITS[t].m[k];
-  const fl = flavours(run), X = {};
-  for (const k in FLAV) if (fl[k].tier) X[FLAV[k].key] = FLAV[k].v[fl[k].tier - 1] * (1 + M(run, 'flav'));
+  const fl = bonds(run), X = {};
+  for (const k in BOND) if (fl[k].tier) X[BOND[k].key] = BOND[k].v[fl[k].tier - 1] * (1 + M(run, 'bond'));
   const front = cell < 4;
   let dmg = 1 + M(run, 'dmg') + (X.dmg || 0) + (T.dmg || 0) + M(run, 'fam_' + F.fam) + (F.fam2 ? M(run, 'fam_' + F.fam2) : 0)
     + (F.star === 4 ? M(run, 'fusion') : 0) + (front ? 0 : M(run, 'backDmg')) + (F.star === 1 ? M(run, 'star1') : 0)
     + (M(run, 'solo') && fielded(run) <= 4 ? M(run, 'solo') : 0)
-    + Math.min(.4, Math.floor(run.coins / 25) * M(run, 'hoard')) + run.pantry.chilli * M(run, 'chilliDmg');
+    + Math.min(.4, Math.floor(run.coins / 25) * M(run, 'hoard')) + run.deck.wild * M(run, 'wildDmg');
   const hp = 1 + M(run, 'hp') + (X.hp || 0) + (T.hp || 0) + M(run, 'famhp_' + F.fam) + (front ? M(run, 'frontHp') : 0);
   let aura = 0, auraD = 0;
   for (const o of run.board) if (o) { aura = Math.max(aura, FORMS[o.f].auraSpd || 0); auraD = Math.max(auraD, FORMS[o.f].auraDmg || 0); }
@@ -364,25 +370,69 @@ function stats(run, u, cell = 4) {
 const power = (run, u, cell) => { const s = stats(run, u, cell); const F = FORMS[u.f];
   return Math.round(s.atk * s.spd * (1 + .5 * (s.shots - 1) + s.pierce * .25 + s.chain * .25 + s.splash / 110 + s.burn * .5) * (1 + s.crit * .8) + s.maxHp / 14 + s.atk * s.spd * s.heal * .8 + (F.auraSpd || 0) * 60); };
 
+// ---------- your hunter ----------
+function charge(run, n) { run.ult = Math.min(100, run.ult + n * (1 + M(run, 'u_rate'))); }
+function gainXp(run, n) {
+  const h = run.hunter; h.xp += n;
+  while (h.xp >= xpNeed(h.lv)) { h.xp -= xpNeed(h.lv); h.lv++; if (h.lv % 2 === 0) run.picks++; emit(run, 'level', 1, h.lv); }
+}
+function hunterStats(run) {
+  const alone = M(run, 'h_solo') && fielded(run) <= 4 ? M(run, 'h_solo') : 0;
+  return {
+    atk: 12 * Math.pow(1.185, run.hunter.lv - 1) * (1 + M(run, 'h_dmg') + run.rank * .06 + alone), spd: 1.15 * (1 + M(run, 'h_spd')),
+    crit: .1 + M(run, 'h_crit') + M(run, 'crit') / 2, critDmg: 2 + M(run, 'critDmg'), boss: M(run, 'h_boss'), splash: M(run, 'h_splash') && 20 + M(run, 'h_splash'),
+    burn: M(run, 'h_burn'), slow: Math.min(.6, M(run, 'h_slow')), execute: M(run, 'h_exec'), ultMul: 5 * (1 + M(run, 'u_dmg')), ultHeal: M(run, 'u_heal'),
+  };
+}
+// A shade is as strong as the monster it was, and keeps up with the waves.
+function shadeStats(run, s, hpK = 1, dmgK = 1) {
+  const c = MONS[s.k].boss ? 7 : MONS[s.k].c, p = (1 + .3 * (s.lv - 1)) * (1 + M(run, 's_pow'));
+  return { atk: (6 + 2 * c) * p * Math.pow(hpK, .82) * .7, maxHp: Math.round((80 + 42 * c) * p * Math.pow(dmgK, .85)), back: 9 / (1 + M(run, 's_back')) };
+}
+function skillOpts(run) {
+  const pool = Object.keys(SKILLS).filter(k => (run.hunter.skills[k] || 0) < SKILLS[k].max), out = [];
+  while (out.length < 3 && pool.length) out.push(pool.splice(ri(run, pool.length), 1)[0]);
+  return out;
+}
+function takeSkill(run, i) {
+  const id = run.skillOpts && run.skillOpts[i]; if (!id || run.picks < 1) return null;
+  run.hunter.skills[id] = (run.hunter.skills[id] || 0) + 1; run.picks--; dirty(run);
+  run.skillOpts = run.picks ? skillOpts(run) : null;
+  if (run.picks && !run.skillOpts.length) { run.picks = 0; run.skillOpts = null; }
+  return id;
+}
+// Raise one of the monsters that fell. A shade you already have levels up; -1 strengthens all of them.
+function takeShade(run, i) {
+  if (!run.raise) return null;
+  const k = run.raise[i]; let res = null;
+  if (k) {
+    const own = run.shades.find(s => s.k === k);
+    if (own) { own.lv++; res = { k, lv: own.lv }; }
+    else { let out = null; if (run.shades.length >= lim.shades(run)) out = run.shades.splice(run.shades.indexOf(run.shades.reduce((a, b) => b.lv < a.lv ? b : a)), 1)[0]; run.shades.push({ k, lv: 1 }); res = { k, lv: 1, out }; }
+    emit(run, 'shade', 1, k); if (MONS[k].boss) emit(run, 'shadeboss'); if (run.shades.length >= 4) emit(run, 'shades4');
+  } else if (i === -1) for (const s of run.shades) s.lv++;
+  run.raise = null; return res || { all: 1 };
+}
+
 // ---------- rewards ----------
-function charmOpts(run, n, minR = 1) {
+function relicOpts(run, n, minR = 1) {
   const out = [];
-  const pool = Object.keys(CHARMS).filter(c => !run.charms.includes(c));
+  const pool = Object.keys(RELICS).filter(c => !run.relics.includes(c));
   for (let i = 0; i < n && pool.length > out.length; i++) {
     const r = rnd(run), want = Math.max(minR, r < .14 ? 3 : r < .5 ? 2 : 1);
-    let p = pool.filter(c => CHARMS[c].r === want && !out.some(o => o.id === c));
+    let p = pool.filter(c => RELICS[c].r === want && !out.some(o => o.id === c));
     if (!p.length) p = pool.filter(c => !out.some(o => o.id === c));
-    out.push({ t: 'charm', id: pick(run, p) });
+    out.push({ t: 'relic', id: pick(run, p) });
   }
   return out;
 }
-function pantryOpts(run, n) {
-  const big = FAMS.slice().sort((a, b) => run.pantry[b] - run.pantry[a]);
-  const total = Object.values(run.pantry).reduce((a, b) => a + b, 0);
-  const small = big.slice().reverse().filter(f => run.pantry[f] > 0);
+function deckOpts(run, n) {
+  const big = FAMS.slice().sort((a, b) => run.deck[b] - run.deck[a]);
+  const total = Object.values(run.deck).reduce((a, b) => a + b, 0);
+  const small = big.slice().reverse().filter(f => run.deck[f] > 0);
   const all = [];
-  for (const f of FAMS) all.push({ t: 'add', add: { [f]: 3 }, w: run.pantry[f] >= 4 ? 2 : 1 });
-  all.push({ t: 'add', add: { chilli: 1 }, w: 2.4, r: 2 });
+  for (const f of FAMS) all.push({ t: 'add', add: { [f]: 3 }, w: run.deck[f] >= 4 ? 2 : 1 });
+  all.push({ t: 'add', add: { wild: 1 }, w: 2.4, r: 2 });
   all.push({ t: 'add', add: { coin: 2 }, w: 1.3 });
   all.push({ t: 'add', add: { [big[0]]: 2, [big[1]]: 2 }, w: 1.8 });
   if (total > 12 && small.length > 2) {
@@ -398,44 +448,44 @@ function pantryOpts(run, n) {
 }
 function quickOpts(run) {
   const o = [{ t: 'coins', n: 38 + run.wave * 3 }];
-  if (run.hp < lim.stall(run)) o.push({ t: 'fix', n: 6 });
-  const f = pick(run, FAMS); o.push({ t: 'dish', f }); if (run.wave > 5) o.push({ t: 'dish', f: pick(run, FAMS) + pick(run, ['A2', 'B2']) });
+  if (run.hp < lim.wall(run)) o.push({ t: 'fix', n: 6 });
+  const f = pick(run, FAMS); o.push({ t: 'hero', f }); if (run.wave > 5) o.push({ t: 'hero', f: pick(run, FAMS) + pick(run, ['A2', 'B2']) });
   return o;
 }
 function makeOffer(run) {
   const n = 3 + M(run, 'choices');
   const k = run.lastKind;
-  if (k === 'boss' || k === 'elite') return { kind: 'charm', opts: charmOpts(run, n, 2) };
-  if (run.wave % 2 === 0) return { kind: 'charm', opts: charmOpts(run, n - 1).concat([pick(run, quickOpts(run))]) };
-  return { kind: 'pantry', opts: pantryOpts(run, n - 1).concat([pick(run, quickOpts(run))]) };
+  if (k === 'boss' || k === 'elite') return { kind: 'relic', opts: relicOpts(run, n, 2) };
+  if (run.wave % 2 === 0) return { kind: 'relic', opts: relicOpts(run, n - 1).concat([pick(run, quickOpts(run))]) };
+  return { kind: 'deck', opts: deckOpts(run, n - 1).concat([pick(run, quickOpts(run))]) };
 }
 function reroll(run) {
   const c = lim.reroll(run);
   if (!run.offer || run.coins < c) return false;
   if (run.freeRerolls > 0) run.freeRerolls--; else { run.coins -= c; run.rerolls++; }
-  if (run.offer.kind === 'heirloom') run.offer.opts = charmOpts(run, 3);
+  if (run.offer.kind === 'heirloom') run.offer.opts = relicOpts(run, 3);
   else run.offer = makeOffer(run);
   return true;
 }
-function takeCharm(run, id) {
-  const c = CHARMS[id];
-  run.charms.push(id); dirty(run);
-  for (const k in c.add || {}) run.pantry[k] += c.add[k];
+function takeRelic(run, id) {
+  const c = RELICS[id];
+  run.relics.push(id); dirty(run);
+  for (const k in c.add || {}) run.deck[k] += c.add[k];
   if (c.now && c.now.coins) run.coins += c.now.coins;
-  if (c.now && c.now.stall) run.hp += c.now.stall;
-  run.hp = Math.max(1, Math.min(run.hp, lim.stall(run)));
+  if (c.now && c.now.wall) run.hp += c.now.wall;
+  run.hp = Math.max(1, Math.min(run.hp, lim.wall(run)));
 }
 function choose(run, i) {
   if (run.phase !== 'reward' || !run.offer) return null;
   const o = run.offer.opts[i]; let placed = null;
   if (o) {
-    if (o.t === 'charm') takeCharm(run, o.id);
-    else if (o.t === 'add') for (const k in o.add) run.pantry[k] = (run.pantry[k] || 0) + o.add[k];
-    else if (o.t === 'cut') run.pantry[o.cut] = Math.max(0, run.pantry[o.cut] - 3);
-    else if (o.t === 'swap') { const n = Math.min(3, run.pantry[o.from]); run.pantry[o.from] -= n; run.pantry[o.to] += n; }
+    if (o.t === 'relic') takeRelic(run, o.id);
+    else if (o.t === 'add') for (const k in o.add) run.deck[k] = (run.deck[k] || 0) + o.add[k];
+    else if (o.t === 'cut') run.deck[o.cut] = Math.max(0, run.deck[o.cut] - 3);
+    else if (o.t === 'swap') { const n = Math.min(3, run.deck[o.from]); run.deck[o.from] -= n; run.deck[o.to] += n; }
     else if (o.t === 'coins') run.coins += o.n;
-    else if (o.t === 'fix') run.hp = Math.min(lim.stall(run), run.hp + o.n);
-    else if (o.t === 'dish') placed = arrive(run, o.f);
+    else if (o.t === 'fix') run.hp = Math.min(lim.wall(run), run.hp + o.n);
+    else if (o.t === 'hero') placed = arrive(run, o.f);
   }
   const first = run.offer.kind === 'heirloom';
   run.offer = null; run.phase = 'prep';
@@ -443,7 +493,7 @@ function choose(run, i) {
   return { o, placed };
 }
 function openWave(run) {
-  run.spins = 0; run.firstLine = false; run.nudges = lim.nudges(run); run.smoke = 0; run.rerolls = 0;
+  run.spins = 0; run.firstLine = false; run.nudges = lim.nudges(run); run.curse = 0; run.rerolls = 0;
   if (!run.order || run.order.done) newOrder(run);
   fillReels(run);
 }
@@ -453,15 +503,18 @@ function endWave(run, r) {
   run.lastKind = waveKind(run);
   if (!r.win) { run.over = { win: false }; run.phase = 'over'; return finish(run); }
   const m = mods(run);
+  if (r.win) emit(run, 'wave');
   if (r.lost === 0) { emit(run, 'clean'); run.stats.cleanRow++; if (run.stats.cleanRow >= 5) emit(run, 'clean5'); } else run.stats.cleanRow = 0;
   if (r.ko === 0 && fielded(run)) emit(run, 'allup');
   if (run.lastKind === 'boss') run.stats.bossKills++;
+  run.raise = run.lastKind !== 'wave' && run.fallen.length ? run.fallen.slice(0, 3) : null; run.fallen = [];
+  if (run.picks) run.skillOpts = skillOpts(run);
   const base = 38 + 4 * Math.min(run.wave, 20) + (run.lastKind === 'elite' ? 14 : run.lastKind === 'boss' ? 30 : 0) + (m.waveCoin || 0);
   const inter = Math.min(lim.interest(run), Math.floor(run.coins / 10));
   run.coins += base + inter;
   if (run.coins >= 120) emit(run, 'save120');
   if (run.coins >= 300) emit(run, 'rich');
-  run.hp = Math.min(lim.stall(run), run.hp + (m.mend || 0));
+  run.hp = Math.min(lim.wall(run), run.hp + (m.mend || 0));
   run.pay = { base, inter };
   if (!run.endless && run.wave >= waves(run)) { run.over = { win: true }; run.phase = 'over'; return finish(run); }
   // The fifth and tenth wave each bring one more place on the field.
@@ -474,10 +527,10 @@ function endWave(run, r) {
 
 function finish(run) {
   const D = DIFFS[run.diff], win = run.over.win, w = win ? run.wave : run.wave - 1;
-  let s = w * 1.5 * D.stamps * (1 + run.stage * .15) + run.stats.bossKills * 4 + run.stats.orders;
-  if (win) s += 8 * D.stamps;
+  let s = w * 1.5 * D.gems * (1 + run.stage * .15) + run.stats.bossKills * 4 + run.stats.orders;
+  if (win) s += 8 * D.gems;
   if (run.daily) s *= 1.3;
-  run.over.stamps = Math.max(1, Math.round(s));
+  run.over.gems = Math.max(1, Math.round(s));
   run.over.score = w * 100 * (run.diff + 1) + run.stats.kills * 5 + run.stats.lines * 10 + Math.max(0, run.hp) * 20 + run.stats.fused * 50 + run.stats.orders * 40 + (win ? 500 : 0);
   run.over.waves = w;
   return run.over;
@@ -485,7 +538,8 @@ function finish(run) {
 
 const wavePower = run => STAGES[run.stage].pow * (run.daily ? 1.1 : DIFFS[run.diff].hp);
 
-MM.core = { LINES, EVO, LV, POT, BENCH, CELLS, rnd, ri, pick, weighted, hash, emit, mods, M, dirty, lim, newRun, waves, waveKind, wins, spin, canSpin,
-  nudge, toggleHold, potReady, potChoices, servePot, arrive, newUnit, fielded, sell, sellValue, move, combo, feed, feedValue, fuse, evolve, evoReady, evoOptions, need, flavOf, flavours,
-  stats, power, choose, reroll, endWave, openWave, wavePower, takeCharm, makeOffer, isTank, isMelee, at, fillReels };
+MM.core = { LINES, EVO, LV, GIFT, BENCH, CELLS, rnd, ri, pick, weighted, hash, emit, mods, M, dirty, lim, newRun, waves, waveKind, wins, spin, canSpin,
+  nudge, toggleHold, giftReady, giftChoices, takeGift, arrive, newUnit, fielded, sell, sellValue, move, combo, feed, feedValue, fuse, evolve, evoReady, evoOptions, need, bondOf, bonds,
+  stats, power, choose, reroll, endWave, openWave, wavePower, takeRelic, makeOffer, isTank, isMelee, at, fillReels,
+  xpNeed, charge, gainXp, hunterStats, shadeStats, skillOpts, takeSkill, takeShade };
 })();
