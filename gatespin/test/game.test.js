@@ -123,6 +123,8 @@ test('every partner is complete', () => {
 
 test('every painted character has its picture', () => {
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-  const names = fs.readFileSync(path.join(root, 'js/art.js'), 'utf8').match(/const PAINTED = \[([^\]]+)\]/)[1].match(/\w+/g);
+  const names = fs.readFileSync(path.join(root, 'js/art.js'), 'utf8').match(/const CAST = \[([^\]]+)\]/)[1].match(/\w+/g);
+  names.push(...Object.keys(globalThis.MM.FORMS), ...Object.keys(globalThis.MM.MONS));
+  assert.equal(new Set(names).size, 80);
   for (const n of names) assert.ok(fs.statSync(path.join(root, 'art', n + '.webp')).size > 5000, n);
 });

@@ -197,15 +197,19 @@ const ICON = {
 const icon = (n, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
 
 // ---- painted pictures ----
-// The main cast has painted pictures in art/. Until one has loaded, or if it never does, the drawing above is used.
+// Every character has a painted picture in art/. Until one has loaded, or if it never does, the drawing above is used.
 // Each file is square, with the feet at 90% of the height, so it fits the same box as the drawings.
-const PAINTED = ['you', 'wren', 'bram', 'tessa', 'iggy', 'odile', 'linnea', 'aurel', 'pike', 'sable', 'clunk', 'king'], ready = {};
-const GHOST_EYES = { king: [[-3.7, -19.4], [5.8, -20.2]] };
+const CAST = ['you', 'wren', 'bram', 'tessa', 'iggy', 'odile', 'linnea', 'aurel', 'pike', 'sable', 'clunk', 'wild', 'coin', 'curse', 'archer', 'guard', 'breaker', 'pyro', 'cleric', 'frost'], ready = {};
+const PAINTED = [...new Set([...CAST, ...Object.keys(FORMS), ...Object.keys(MM.MONS)])];
+// Where each monster's eyes are, from the middle of its picture, so its ghost can keep them burning. tools/pictures.py prints this.
+const GHOST_EYES = { king: [[-3.7, -19.4], [5.8, -20.2]], bat: [[-12.5, -6.9], [2.3, -6.9]], beetle: [[-23.5, 5.5], [-4.8, 4.7]], bigslime: [[-12.5, -12.1], [4.4, -12.1]], conductor: [[.3, -24], [12.7, -25.1]], dragon: [[-9.1, -39.3]], drummer: [[-1.8, -26.6], [7.6, -26.6]], goblin: [[-5.6, -8.2], [7.5, -9]], hound: [[-40.9, -9.3], [-20.1, -9.3]], knight: [[5.2, -22], [11.5, -22]], ogre: [[-24, -30.7], [-13.2, -30.7]], queen: [[-2.3, -28.3], [5.1, -28.3]], shaman: [[.8, -17.8], [11.4, -18.7]], slime: [[-17.2, 9.3], [8.9, 10.4]], slimeking: [[-14.1, -5.5], [14.1, -5.5]], spider: [[-9.1, 13.6], [7.9, 13.6]], thief: [[4, -17.8], [18.5, -15.3]], titan: [[-5, -34.8], [5, -34.8]] };
 const GLOW = { sable: '#ff8ab8', clunk: '#5fe3ff', king: '#b07bff' };
-const painted = (kind, id) => kind === 'hero' ? id.startsWith('you') && ready.you : kind === 'pal' ? ready[id] : kind === 'mon' && ready['m:' + id];
-const load = () => Promise.all(PAINTED.map(n => new Promise(ok => { const i = new Image(); i.onload = () => { ready[MM.MONS[n] ? 'm:' + n : n] = i; ok(); }; i.onerror = ok; i.src = MM.PICS?.[n] || `art/${n}.webp`; }))).then(() => {
+const painted = (kind, id) => kind === 'hero' ? ready[id.startsWith('you') ? 'you' : id] : kind === 'pal' || kind === 'sym' ? ready[id] : kind === 'mon' && ready['m:' + id];
+// The main cast and the runes come first, so the front page looks right early on a slow connection.
+const fetchArt = names => Promise.all(names.map(n => new Promise(ok => { const i = new Image(); i.onload = () => { ready[MM.MONS[n] ? 'm:' + n : n] = i; ok(); }; i.onerror = ok; i.src = MM.PICS?.[n] || `art/${n}.webp`; }))).then(() => {
   bank.clear(); document.querySelectorAll('canvas.spr[data-ok]').forEach(e => { e.getContext('2d').clearRect(0, 0, e.width, e.height); delete e.dataset.ok; }); paint(document);
 });
+const load = () => fetchArt(CAST).then(() => { fetchArt(PAINTED.filter(n => !CAST.includes(n))); });
 
 // ---- cache ----
 const bank = new Map();
@@ -216,11 +220,11 @@ function sprite(kind, id, px) {
   c = s.getContext('2d'); c.translate(px / 2, px / 2); const k = px / 124; c.scale(k, k);
   const copy = tint => { const b = sprite(id[0] === '!' ? 'mon' : 'hero', id.slice(1), px); c = s.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(b, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = tint; c.fillRect(0, 0, px, px); };
   const pic = painted(kind, id);
-  if (pic) { const you = kind === 'hero' ? +id.slice(3) : 0, col = you > 1 ? '#ffb52e' : GLOW[id]; if (col) light(0, 0, 60, col, you ? .25 + you * .08 : .5); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingQuality = 'high'; c.drawImage(pic, 0, 0, px, px); }
+  if (pic && kind !== 'sym') { const F = kind === 'hero' && FORMS[id], you = kind === 'hero' && !F ? +id.slice(3) : 0, col = F ? F.star > 2 && (FAM[F.fam2 || F.fam]?.col || '#ffd76a') : you > 1 ? '#ffb52e' : GLOW[id]; if (col) light(0, 0, 60, col, you ? .25 + you * .08 : .5); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingQuality = 'high'; c.drawImage(pic, 0, 0, px, px); }
   else if (kind === 'hero') { c.translate(0, 6); draw(id); } else if (kind === 'pal') { c.translate(0, 6); id === 'clunk' ? clunk() : hero(PEOPLE[id]()); } else if (kind === 'door') door(id); else if (kind === 'mon') { c.translate(0, 4); GH[id](); }
-  else if (kind === 'sym') { const g = c.createLinearGradient(0, -62, 0, 62); g.addColorStop(0, TILE[id][0]); g.addColorStop(1, TILE[id][1]); c.fillStyle = g; c.beginPath(); c.roundRect(-62, -62, 124, 124, 16); c.fill(); c.save(); c.clip(); if (SYMBOL[id]) { c.scale(1.12, 1.12); SYMBOL[id](); } else { light(0, -6, 60, FAM[id].col, .7); c.translate(-3, 24); c.scale(1.52, 1.52); draw(id); } c.restore(); }
+  else if (kind === 'sym') { const g = c.createLinearGradient(0, -62, 0, 62); g.addColorStop(0, TILE[id][0]); g.addColorStop(1, TILE[id][1]); c.fillStyle = g; c.beginPath(); c.roundRect(-62, -62, 124, 124, 16); c.fill(); c.save(); c.clip(); if (pic) { c.imageSmoothingQuality = 'high'; if (SYMBOL[id]) c.drawImage(pic, -62, -62, 124, 124); else { light(0, -6, 60, FAM[id].col, .7); c.drawImage(pic, -107, -53, 214, 214); } } else if (SYMBOL[id]) { c.scale(1.12, 1.12); SYMBOL[id](); } else { light(0, -6, 60, FAM[id].col, .7); c.translate(-3, 24); c.scale(1.52, 1.52); draw(id); } c.restore(); }
   // A shade is the monster as a dark shape with burning eyes and a thin glowing edge.
-  else if (kind === 'shade') { const log = eyeLog = [], p2 = painted('mon', id), at = c.getTransform(); if (p2) c.drawImage(p2, -62, -62, 124, 124); else { c.translate(0, 4); GH[id](); } eyeLog = null; const g = c.createLinearGradient(0, -50, 0, 50); g.addColorStop(0, p2 ? 'rgba(62,42,150,.74)' : 'rgba(38,24,92,.86)'); g.addColorStop(1, p2 ? 'rgba(96,62,214,.6)' : 'rgba(78,46,190,.62)'); c.globalCompositeOperation = 'source-atop'; c.fillStyle = g; c.fillRect(-70, -70, 140, 140); c.globalCompositeOperation = 'source-over'; for (const [m, x, y, z] of log) { c.setTransform(m); for (const q of [-9, 9]) { light(x + q * z, y, 13 * z, '#7bf0ff', .9); ell(x + q * z, y, 4 * z, 5 * z, '#d8fbff', 0); } } if (p2) { c.setTransform(at); for (const [x, y] of GHOST_EYES[id]) { light(x, y, 9, '#7bf0ff', .95); ell(x, y, 3.4, 2, '#d8fbff', 0); } } c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-over'; c.shadowColor = '#7b6bff'; c.shadowBlur = px * .05; c.drawImage(s, 0, 0); c.shadowBlur = 0; }
+  else if (kind === 'shade') { const log = eyeLog = [], p2 = painted('mon', id), at = c.getTransform(); if (p2) c.drawImage(p2, -62, -62, 124, 124); else { c.translate(0, 4); GH[id](); } eyeLog = null; const g = c.createLinearGradient(0, -50, 0, 50); g.addColorStop(0, p2 ? 'rgba(62,42,150,.74)' : 'rgba(38,24,92,.86)'); g.addColorStop(1, p2 ? 'rgba(96,62,214,.6)' : 'rgba(78,46,190,.62)'); c.globalCompositeOperation = 'source-atop'; c.fillStyle = g; c.fillRect(-70, -70, 140, 140); c.globalCompositeOperation = 'source-over'; for (const [m, x, y, z] of log) { c.setTransform(m); for (const q of [-9, 9]) { light(x + q * z, y, 13 * z, '#7bf0ff', .9); ell(x + q * z, y, 4 * z, 5 * z, '#d8fbff', 0); } } if (p2) { c.setTransform(at); for (const [x, y] of GHOST_EYES[id] || []) { light(x, y, 9, '#7bf0ff', .95); ell(x, y, 3.4, 2, '#d8fbff', 0); } } c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-over'; c.shadowColor = '#7b6bff'; c.shadowBlur = px * .05; c.drawImage(s, 0, 0); c.shadowBlur = 0; }
   else if (kind === 'white') copy('#fff'); else if (kind === 'dark') copy('rgba(120,132,190,.4)');
   bank.set(key, s); return s;
 }
