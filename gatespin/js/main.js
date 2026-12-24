@@ -44,7 +44,7 @@ function quip(k, chance = 1) {
 }
 function drawHud() {
   const h = $('#hud'), tot = C.waves(run), w = run.phase === 'reward' ? run.wave - 1 || 1 : run.wave;
-  if (!h.dataset.ok) { h.dataset.ok = 1; h.innerHTML = `<span class="wave" id="h-w"></span><span class="gap"></span><span class="stat hp" id="h-hp">${A.icon('heart', 20)}<span></span></span><span class="gap" style="max-width:18px"></span><span class="stat" id="h-c">${A.icon('coin', 20)}<span></span></span><span class="gap"></span><button class="ic" data-b="deck" aria-label="Deck and relics">${A.icon('crate', 24)}</button><button class="ic" data-b="pause" aria-label="Pause and settings">${A.icon('gear', 24)}</button>`; }
+  if (!h.dataset.ok) { h.dataset.ok = 1; h.innerHTML = `<span class="wave" id="h-w"></span><span class="gap"></span><span class="stat hp" id="h-hp">${A.img('ui', 'heart', 26)}<span></span></span><span class="gap" style="max-width:8px"></span><span class="stat" id="h-c">${A.img('ui', 'coin', 26)}<span></span></span><span class="gap"></span><button class="ic" data-b="deck" aria-label="Deck and relics">${A.img('ui', 'deck', 36)}</button><button class="ic" data-b="pause" aria-label="Pause and settings">${A.icon('gear', 24)}</button>`; A.paint(h); }
   $('#h-w').textContent = 'Wave ' + w + (tot < 99 ? '/' + tot : '');
   for (const [id, v, lab] of [['#h-hp', run.hp, 'Barrier health'], ['#h-c', run.coins, 'Coins']]) { const e = $(id), s = e.lastElementChild; e.setAttribute('aria-label', lab + ' ' + v); if (s.textContent !== String(v)) { if (s.textContent) { e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); } s.textContent = v; } }
 }
@@ -62,14 +62,14 @@ function drawOver() {
 // Your portrait: level, experience and the Overdrive charge.
 function drawMe() {
   const e = $('#me'), h = run.hunter, full = !!B && !ending && run.ult >= 100, k = 'you' + run.rank, u = Math.round(run.ult);
-  if (e.dataset.k !== k) { e.dataset.k = k; e.innerHTML = `<span class="ring">${A.img('hero', k, 58)}</span><b></b><span class="xp"><i></i></span><span class="n"></span>`; A.paint(e); }
+  if (e.dataset.k !== k) { e.dataset.k = k; e.innerHTML = `<span class="ring"><span class="face">${A.img('hero', k, 116)}</span></span><b></b><span class="xp"><i></i></span><span class="n"></span>`; A.paint(e); }
   e.hidden = !!(ui.sel || ui.pend) && innerWidth >= 820; e.className = full ? 'full' : ''; e.style.setProperty('--u', u); e.querySelector('b').textContent = full ? 'Overdrive' : 'Lv ' + h.lv; e.querySelector('.xp i').style.width = h.xp / C.xpNeed(h.lv) * 100 + '%';
   const n = e.querySelector('.n'); n.hidden = !run.shades.length; n.textContent = run.shades.length;
   e.setAttribute('aria-label', full ? 'Use Overdrive' : `Your hunter, level ${h.lv}. Overdrive ${u}%. ${plural(run.shades.length, 'shade')}`);
 }
 function drawPal() {
   const e = $('#pal'), k = run.pal, full = !!B && !ending && run.pw >= 100; e.hidden = !k || !!(ui.sel || ui.pend) && innerWidth >= 820; if (!k) return;
-  if (e.dataset.k !== k) { e.dataset.k = k; e.innerHTML = `<span class="ring">${A.img('pal', k, 52)}</span><b></b>`; A.paint(e); }
+  if (e.dataset.k !== k) { e.dataset.k = k; e.innerHTML = `<span class="ring"><span class="face">${A.img('pal', k, 100)}</span></span><b></b>`; A.paint(e); }
   e.className = full ? 'full' : ''; e.style.setProperty('--u', Math.round(run.pw)); e.querySelector('b').textContent = full ? 'Use power' : MM.PALS[k].short; e.setAttribute('aria-label', full ? `Use ${MM.PALS[k].pow}` : `${MM.PALS[k].name}. Power ${Math.round(run.pw)}%`);
 }
 function partner() { if (B && !ending && !userPause && BT.partner(B)) { hideTip(['pal']); slow = .45; drain(); for (const f of B.fx.splice(0)) D.fx(f); drawPal(); refresh(); } else au.play('no'); }
@@ -276,8 +276,8 @@ function home() {
   const other = SV.takeWaiting(); if (other) { SV.S = other; SV.store(); app.settings(); U.toast('Progress from your other device is loaded'); }
   view = 'home'; B = null; run = null; ui.sel = ui.pend = ui.drag = null; D.clear(); $('#tip').hidden = true; tip = null; $('#game').hidden = true; $('#home').hidden = false; au.mode('calm');
   const s = S(), r = s.run, buy = UPS.filter(u => (s.ups[u.id] || 0) < u.max && s.gems >= u.cost[s.ups[u.id] || 0]).length, new_ = !s.daily[SV.day()];
-  const t = (k, i, n, dot, what = 'you can buy') => `<button class="btn tile" data-m="${k}">${A.icon(i, 26)}${n}${dot ? `<span class="dot" aria-label="${dot} ${what}">${dot}</span>` : ''}</button>`;
-  const rk = SV.rank(); $('#menu').innerHTML = `<div class="hcard">${U.badge(rk)}<div><h3>Rank ${MM.RANKS[rk]} hunter</h3><div class="bar" role="img" aria-label="${Math.round(U.rankK() * 100)}% to the next rank"><i style="width:${U.rankK() * 100}%"></i></div></div><span class="row d" style="gap:4px;font-size:18px;color:var(--text)" aria-label="${s.gems} crystals">${A.icon('gem', 18)}${s.gems.toLocaleString('en')}</span></div><button class="btn go big" data-m="${r ? 'resume' : 'play'}">${r ? `Continue, wave ${r.wave}` : 'Play'}</button><button class="btn half" data-m="${r ? 'play' : 'help'}">${r ? 'New run' : 'How to play'}</button><button class="btn half teal" data-m="daily">${A.icon('cal', 20)}Daily</button>${t('crew', 'heart', 'Crew', Object.keys(MM.PALS).reduce((a, k) => a + SV.talksDue(k), 0), 'new talks')}${t('ups', 'up', 'Stats', buy)}${t('book', 'book', 'Codex')}${t('awards', 'cup', 'Awards')}`; $('#home .title p').textContent = MM.DEMO ? 'Free demo: the first two gates' : 'The weakest hunter. The luckiest spin.';
+  const t = (k, n, dot, what = 'you can buy') => `<button class="btn tile" data-m="${k}">${A.img('ui', k, 42)}${n}${dot ? `<span class="dot" aria-label="${dot} ${what}">${dot}</span>` : ''}</button>`;
+  const rk = SV.rank(); $('#menu').innerHTML = `<div class="hcard">${U.badge(rk)}<div><h3>Rank ${MM.RANKS[rk]} hunter</h3><div class="bar" role="img" aria-label="${Math.round(U.rankK() * 100)}% to the next rank"><i style="width:${U.rankK() * 100}%"></i></div></div><span class="row d" style="gap:4px;font-size:18px;color:var(--text)" aria-label="${s.gems} crystals">${A.img('ui', 'gem', 24)}${s.gems.toLocaleString('en')}</span></div><button class="btn go big" data-m="${r ? 'resume' : 'play'}">${r ? `Continue, wave ${r.wave}` : 'Play'}</button><button class="btn half" data-m="${r ? 'play' : 'help'}">${r ? 'New run' : 'How to play'}</button><button class="btn half teal" data-m="daily">${A.img('ui', 'daily', 34)}Daily</button>${t('crew', 'Crew', Object.keys(MM.PALS).reduce((a, k) => a + SV.talksDue(k), 0), 'new talks')}${t('ups', 'Stats', buy)}${t('book', 'Codex')}${t('awards', 'Awards')}`; $('#home .title p').textContent = MM.DEMO ? 'Free demo: the first two gates' : 'The weakest hunter. The luckiest spin.';
   poster();
 }
 function poster() {
@@ -287,6 +287,8 @@ function poster() {
 }
 const MENU = { play: () => (!S().stats.runs && !S().run ? U.story('intro', () => app.begin({ stage: 0, diff: 0, load: 0, pal: null, ups: S().ups })) : U.setup()), resume: () => { const r = SV.cleanRun(S().run); if (!r) { S().run = null; U.toast('That run could not be opened, so it was closed'); return home(); } show(r); }, daily: () => U.daily(), ups: () => U.upgrades(), crew: () => U.crew(), book: () => U.book(), awards: () => U.awards(), settings: () => U.settings(), help: () => U.help() };
 $('#gear').innerHTML = A.icon('gear', 26);
+// The painted title. The plain word stays until it has loaded.
+{ const i = new Image(); i.alt = 'Gatespin'; i.onload = () => { A.word = i; $('.title h1').replaceChildren(i); if (view === 'home') poster(); }; i.src = A.src('logo'); }
 $('#home').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { au.boot(); au.play('tap'); MENU[b.dataset.m](); } });
 function show(r) { run = r; news = []; B = null; spinning = null; userPause = false; view = 'game'; $('#home').hidden = true; $('#game').hidden = false; D.clear(); D.resize(); au.key([0, -2, 2, 3, -4, -5][run.stage]); au.mode('calm'); refresh(); if (run.phase === 'reward') next(); }
 // Wren falls out of the machine after the first wave on Neon Street, and joins if nobody else has.
@@ -331,7 +333,7 @@ new ResizeObserver(fit).observe(document.documentElement); new ResizeObserver(()
 document.addEventListener('visibilitychange', () => { if (document.hidden) { SV.persist(); SV.store(); } });
 
 SV.load(); app.settings(); home(); requestAnimationFrame(loop);
-for (const p of [document.fonts?.ready, A.load()]) p?.then(() => { if (view === 'home') poster(); });
+A.shown = () => view === 'home' && poster(); A.load(STAGES[S().last.stage]); document.fonts?.ready.then(A.shown);
 // A newer copy from another device replaces this one only while the player is on the home screen.
 SV.connect(() => { if (view === 'home' && !U.isOpen()) home(); });
 })();

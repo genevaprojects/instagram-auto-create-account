@@ -21,10 +21,16 @@ MONS = {
     'dragon': (0, 14, 639, 585, (.42, .20)),
 }
 BIG = CAST + ['king', 'slimeking', 'titan', 'conductor', 'queen', 'dragon', 'sunEmpress', 'dawnSaint', 'swordLord']
+# Places are wide pictures, and the title is cropped to its letters. The menu icons (ui-*) fill their square.
+PLACES = 'city harbour metro spire keep throne'.split()
+UI = 'crew ups book awards daily gem heart deck'.split()
 out = pathlib.Path(__file__).parent.parent / 'art'; out.mkdir(exist_ok=True)
 def make(f):
-    eyes = None
-    n = f.stem; S = 640 if n in BIG else 256 if n in ICONS else 448
+    eyes = None; n = f.stem
+    if n in PLACES or n == 'logo':
+        im = Image.open(f); im = im.convert('RGB') if n in PLACES else im.convert('RGBA').crop(im.convert('RGBA').getchannel('A').point(lambda a: 255 if a > 24 else 0).getbbox())
+        w = 1440 if n in PLACES else 1280; o = out / (('place-' if n in PLACES else '') + n + '.webp'); im.resize((w, round(w * im.height / im.width)), Image.LANCZOS).save(o, quality=80, method=6); return n, None, o.stat().st_size
+    ui = n in UI; S = 144 if ui else 320 if n == 'gate' else 640 if n in BIG else 256 if n in ICONS else 448
     im = Image.open(f).convert('RGBA'); im = im.reduce(max(1, min(im.size) // 1000)); im = im.crop(im.getchannel('A').point(lambda a: 255 if a > 24 else 0).getbbox())
     if n in MONS:
         l, t, r, b = (v * S / 640 for v in MONS[n][:4]); k = min((r - l) / im.width, (b - t) / im.height) * 1.04
@@ -34,10 +40,10 @@ def make(f):
         x = min(max(0, round((l + r - w) / 2)), S - w); y = round((t + b - h) / 2 if n == 'bat' else b - h)
         eyes = [[round((x + ex * w) / S * 124 - 62, 1), round((y + ey * h) / S * 124 - 62, 1)] for ex, ey in MONS[n][4:]]
     else:
-        a = ICONS.get(n); k = min(S * (a or TALL) / im.height, S * (a or .98) / im.width)
+        a = .98 if ui or n == 'gate' else ICONS.get(n); k = min(S * (a or TALL) / im.height, S * (a or .98) / im.width)
         w, h = round(im.width * k), round(im.height * k); x = (S - w) // 2; y = (S - h) // 2 if a else round(S * FEET) - h
     im = im.resize((w, h), Image.LANCZOS); sq = Image.new('RGBA', (S, S)); sq.alpha_composite(im, (x, max(0, y)))
-    sq.save(out / (n + '.webp'), quality=84, method=6); return n, eyes, (out / (n + '.webp')).stat().st_size
+    o = out / (('ui-' if ui else '') + n + '.webp'); sq.save(o, quality=84, method=6); return n, eyes, o.stat().st_size
 if __name__ == '__main__':
     with Pool(3) as p: done = p.map(make, sorted(pathlib.Path(sys.argv[1]).glob('*.png')))
     print(len(done), 'pictures,', sum(d[2] for d in done) // 1024, 'KB'); print('GHOST_EYES =', {n: e for n, e, _ in done if e})

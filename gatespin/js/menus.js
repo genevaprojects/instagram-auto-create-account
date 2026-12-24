@@ -28,7 +28,7 @@ sheet.addEventListener('click', e => { if (e.target === sheet && shut) U.close()
 const X = `<button class="ic" data-a="close" aria-label="Close">${A.icon('close', 22)}</button>`;
 const head = (t, x = X) => `<div class="shead"><h2>${t}</h2>${x}</div>`; U.head = head;
 U.toast = (html, cls = '', ms = 2200) => { while (toasts.children.length > 1) toasts.firstChild.remove(); const d = document.createElement('div'); d.className = 'toast ' + cls; d.innerHTML = html; toasts.append(d); setTimeout(() => d.remove(), ms); };
-const gems = n => `${A.icon('gem', 18)}${n.toLocaleString('en')}`;
+const gems = n => `${A.img('ui', 'gem', 22)}${n.toLocaleString('en')}`;
 
 const badge = (r, s = '') => `<span class="rank" style="color:${RANK_COL[r]}${s}">${RANKS[r]}</span>`; U.badge = badge;
 // ---- choosing a run ----
@@ -73,7 +73,7 @@ const optView = (o, run) => {
   if (o.t === 'cut') return { r: 1, pic: A.img('sym', o.cut, 54), h: `Remove 3 ${NAME[o.cut]}`, p: `Fewer kinds of rune means more lines. You have ${run.deck[o.cut]} now.` };
   if (o.t === 'swap') return { r: 1, pic: A.img('sym', o.to, 54), h: `Swap ${Math.min(3, run.deck[o.from])} ${NAME[o.from]} for ${NAME[o.to]}`, p: 'The same number of runes, more of what you want.' };
   if (o.t === 'coins') return { r: 1, pic: A.img('sym', 'coin', 54), h: `${o.n} coins`, p: 'Spend them on spins.' };
-  if (o.t === 'fix') return { r: 1, pic: `<span style="color:var(--pink)">${A.icon('heart', 36)}</span>`, h: `Repair ${o.n} health`, p: `The barrier has ${run.hp} of ${C.lim.wall(run)}.` };
+  if (o.t === 'fix') return { r: 1, pic: A.img('ui', 'heart', 58), h: `Repair ${o.n} health`, p: `The barrier has ${run.hp} of ${C.lim.wall(run)}.` };
   return { r: FORMS[o.f].star, pic: A.img('hero', o.f, 62), h: FORMS[o.f].name, p: FORMS[o.f].desc };
 };
 const relicIcon = id => { const m = RELICS[id].m, a = RELICS[id].add; if (a) return 'crate'; if (m.holds || m.nudges || m.free || m.gift || m.fifth || m.spinDisc) return 'redo'; if (Object.keys(m).some(k => k[0] === 'h' && k[1] === '_') && !m.solo) return 'sword'; if (m.shades || m.s_pow) return 'skull'; if (m.u_rate) return 'bolt'; if (m.interest || m.lineCoin || m.waveCoin || m.hoard || m.coinMul) return 'coin'; if (m.hp || m.heal || m.wall > 0 || m.frontHp || m.revive) return 'heart'; if (m.hands || m.double || m.firstExtra || m.crown || m.star2 || m.traits) return 'cup'; if (m.fusion) return 'merge'; if (m.monSlow) return 'down'; return 'up'; };
@@ -192,7 +192,7 @@ U.book = (tab = 'hero') => {
 };
 U.awards = () => {
   const s = S(), done = ACH.filter(a => s.ach[a.id]);
-  U.open(`${head('Awards')}<p class="lead">${done.length} of ${ACH.length} earned. Each one pays crystals and counts towards your rank. Some open new decks.</p><div class="list">${[...ACH.filter(a => !s.ach[a.id]), ...done].map(a => { const st = LOADS.find(x => x.need?.a === a.id), ok = s.ach[a.id]; return `<div class="li ${ok ? '' : 'off'}"><span style="color:${ok ? 'var(--go)' : 'var(--soft)'}">${A.icon(ok ? 'cup' : 'lock', 24)}</span><span><b>${a.name}</b>${a.desc}${st ? `. Opens the ${st.name}.` : ''}</span><span class="n">${ok ? A.icon('tick', 18) : gems(a.s)}</span></div>`; }).join('')}</div>
+  U.open(`${head('Awards')}<p class="lead">${done.length} of ${ACH.length} earned. Each one pays crystals and counts towards your rank. Some open new decks.</p><div class="list">${[...ACH.filter(a => !s.ach[a.id]), ...done].map(a => { const st = LOADS.find(x => x.need?.a === a.id), ok = s.ach[a.id]; return `<div class="li ${ok ? '' : 'off'}"><span style="color:${ok ? 'var(--go)' : 'var(--soft)'}">${ok ? A.img('ui', 'awards', 34) : A.icon('lock', 24)}</span><span><b>${a.name}</b>${a.desc}${st ? `. Opens the ${st.name}.` : ''}</span><span class="n">${ok ? A.icon('tick', 18) : gems(a.s)}</span></div>`; }).join('')}</div>
     <div class="nums"><div><b>${s.stats.runs}</b>Runs</div><div><b>${s.stats.wins}</b>Wins</div><div><b>${s.stats.kills.toLocaleString('en')}</b>Monsters defeated</div></div>`);
 };
 const SETS = [['sound', 'Sound effects', ''], ['music', 'Music', ''], ['calm', 'Less motion', 'No shaking or spinning, fewer particles.'], ['quick', 'Quick merge', 'Dropping a 1 star hero on its own class merges it at once.']];

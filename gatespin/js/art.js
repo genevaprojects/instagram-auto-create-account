@@ -200,16 +200,20 @@ const icon = (n, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}"
 // Every character has a painted picture in art/. Until one has loaded, or if it never does, the drawing above is used.
 // Each file is square, with the feet at 90% of the height, so it fits the same box as the drawings.
 const CAST = ['you', 'wren', 'bram', 'tessa', 'iggy', 'odile', 'linnea', 'aurel', 'pike', 'sable', 'clunk', 'wild', 'coin', 'curse', 'archer', 'guard', 'breaker', 'pyro', 'cleric', 'frost'], ready = {};
+// The menu icons, the gate and the places. The place you are about to enter loads with the main cast, the others after.
+const UI = { crew: 'heart', ups: 'up', book: 'book', awards: 'cup', daily: 'cal', gem: 'gem', heart: 'heart', deck: 'crate' };
+const SETS = MM.STAGES.map(s => 'place-' + s.id), FIRST = [...CAST, 'gate', ...Object.keys(UI).map(k => 'ui-' + k)];
 const PAINTED = [...new Set([...CAST, ...Object.keys(FORMS), ...Object.keys(MM.MONS)])];
 // Where each monster's eyes are, from the middle of its picture, so its ghost can keep them burning. tools/pictures.py prints this.
 const GHOST_EYES = { king: [[-3.7, -19.4], [5.8, -20.2]], bat: [[-12.5, -6.9], [2.3, -6.9]], beetle: [[-23.5, 5.5], [-4.8, 4.7]], bigslime: [[-12.5, -12.1], [4.4, -12.1]], conductor: [[.3, -24], [12.7, -25.1]], dragon: [[-9.1, -39.3]], drummer: [[-1.8, -26.6], [7.6, -26.6]], goblin: [[-5.6, -8.2], [7.5, -9]], hound: [[-40.9, -9.3], [-20.1, -9.3]], knight: [[5.2, -22], [11.5, -22]], ogre: [[-24, -30.7], [-13.2, -30.7]], queen: [[-2.3, -28.3], [5.1, -28.3]], shaman: [[.8, -17.8], [11.4, -18.7]], slime: [[-17.2, 9.3], [8.9, 10.4]], slimeking: [[-14.1, -5.5], [14.1, -5.5]], spider: [[-9.1, 13.6], [7.9, 13.6]], thief: [[4, -17.8], [18.5, -15.3]], titan: [[-5, -34.8], [5, -34.8]] };
 const GLOW = { sable: '#ff8ab8', clunk: '#5fe3ff', king: '#b07bff' };
-const painted = (kind, id) => kind === 'hero' ? ready[id.startsWith('you') ? 'you' : id] : kind === 'pal' || kind === 'sym' ? ready[id] : kind === 'mon' && ready['m:' + id];
+const painted = (kind, id) => kind === 'hero' ? ready[id.startsWith('you') ? 'you' : id] : kind === 'pal' || kind === 'sym' ? ready[id] : kind === 'ui' ? ready[id === 'coin' ? id : 'ui-' + id] : kind === 'mon' && ready['m:' + id];
 // The main cast and the runes come first, so the front page looks right early on a slow connection.
-const fetchArt = names => Promise.all(names.map(n => new Promise(ok => { const i = new Image(); i.onload = () => { ready[MM.MONS[n] ? 'm:' + n : n] = i; ok(); }; i.onerror = ok; i.src = MM.PICS?.[n] || `art/${n}.webp`; }))).then(() => {
-  bank.clear(); document.querySelectorAll('canvas.spr[data-ok]').forEach(e => { e.getContext('2d').clearRect(0, 0, e.width, e.height); delete e.dataset.ok; }); paint(document);
+const src = n => MM.PICS?.[n] || `art/${n}.webp`;
+const fetchArt = names => Promise.all(names.map(n => new Promise(ok => { const i = new Image(); i.onload = () => { ready[MM.MONS[n] ? 'm:' + n : n] = i; ok(); }; i.onerror = ok; i.src = src(n); }))).then(() => {
+  bank.clear(); MM.art.shown?.(); document.querySelectorAll('canvas.spr[data-ok]').forEach(e => { e.getContext('2d').clearRect(0, 0, e.width, e.height); delete e.dataset.ok; }); paint(document);
 });
-const load = () => { const first = fetchArt(CAST); MM.art.rest = first.then(() => fetchArt(PAINTED.filter(n => !CAST.includes(n)))); return first; };
+const load = st => { const now = [...FIRST, 'place-' + st.id, st.boss, 'knight', 'hound'], first = fetchArt(now); MM.art.rest = first.then(() => fetchArt([...PAINTED, ...SETS].filter(n => !now.includes(n)))); return first; };
 
 // ---- cache ----
 const bank = new Map();
@@ -220,8 +224,8 @@ function sprite(kind, id, px) {
   c = s.getContext('2d'); c.translate(px / 2, px / 2); const k = px / 124; c.scale(k, k);
   const copy = tint => { const b = sprite(id[0] === '!' ? 'mon' : 'hero', id.slice(1), px); c = s.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(b, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = tint; c.fillRect(0, 0, px, px); };
   const pic = painted(kind, id);
-  if (pic && kind !== 'sym') { const F = kind === 'hero' && FORMS[id], you = kind === 'hero' && !F ? +id.slice(3) : 0, col = F ? F.star > 2 && (FAM[F.fam2 || F.fam]?.col || '#ffd76a') : you > 1 ? '#ffb52e' : GLOW[id]; if (col) light(0, 0, 60, col, you ? .25 + you * .08 : .5); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingQuality = 'high'; c.drawImage(pic, 0, 0, px, px); }
-  else if (kind === 'hero') { c.translate(0, 6); draw(id); } else if (kind === 'pal') { c.translate(0, 6); id === 'clunk' ? clunk() : hero(PEOPLE[id]()); } else if (kind === 'door') door(id); else if (kind === 'mon') { c.translate(0, 4); GH[id](); }
+  if (pic && kind !== 'sym') { const F = kind === 'hero' && FORMS[id], you = kind === 'hero' && !F ? +id.slice(3) : 0, col = F ? F.star > 2 && (FAM[F.fam2 || F.fam]?.col || '#ffd76a') : you > 1 ? '#ffb52e' : GLOW[id]; if (col) light(0, 0, 60, col, you ? .25 + you * .08 : .5); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingQuality = 'high'; if (kind === 'ui' && id === 'coin') c.drawImage(pic, pic.width * .13, pic.width * .13, pic.width * .74, pic.width * .74, 0, 0, px, px); else c.drawImage(pic, 0, 0, px, px); }
+  else if (kind === 'hero') { c.translate(0, 6); draw(id); } else if (kind === 'pal') { c.translate(0, 6); id === 'clunk' ? clunk() : hero(PEOPLE[id]()); } else if (kind === 'ui') { c.scale(4.6, 4.6); c.translate(-12, -12); c.fillStyle = { heart: '#ff6b5e', gem: '#d59bff', coin: '#ffb52e' }[id] || '#eef1ff'; c.fill(new Path2D(ICON[UI[id] || id]), 'evenodd'); } else if (kind === 'door') door(id); else if (kind === 'mon') { c.translate(0, 4); GH[id](); }
   else if (kind === 'sym') { const g = c.createLinearGradient(0, -62, 0, 62); g.addColorStop(0, TILE[id][0]); g.addColorStop(1, TILE[id][1]); c.fillStyle = g; c.beginPath(); c.roundRect(-62, -62, 124, 124, 16); c.fill(); c.save(); c.clip(); if (pic) { c.imageSmoothingQuality = 'high'; if (SYMBOL[id]) c.drawImage(pic, -62, -62, 124, 124); else { light(0, -6, 60, FAM[id].col, .7); c.drawImage(pic, -107, -53, 214, 214); } } else if (SYMBOL[id]) { c.scale(1.12, 1.12); SYMBOL[id](); } else { light(0, -6, 60, FAM[id].col, .7); c.translate(-3, 24); c.scale(1.52, 1.52); draw(id); } c.restore(); }
   // A shade is the monster as a dark shape with burning eyes and a thin glowing edge.
   else if (kind === 'shade') { const log = eyeLog = [], p2 = painted('mon', id), at = c.getTransform(); if (p2) c.drawImage(p2, -62, -62, 124, 124); else { c.translate(0, 4); GH[id](); } eyeLog = null; const g = c.createLinearGradient(0, -50, 0, 50); g.addColorStop(0, p2 ? 'rgba(62,42,150,.74)' : 'rgba(38,24,92,.86)'); g.addColorStop(1, p2 ? 'rgba(96,62,214,.6)' : 'rgba(78,46,190,.62)'); c.globalCompositeOperation = 'source-atop'; c.fillStyle = g; c.fillRect(-70, -70, 140, 140); c.globalCompositeOperation = 'source-over'; for (const [m, x, y, z] of log) { c.setTransform(m); for (const q of [-9, 9]) { light(x + q * z, y, 13 * z, '#7bf0ff', .9); ell(x + q * z, y, 4 * z, 5 * z, '#d8fbff', 0); } } if (p2) { c.setTransform(at); for (const [x, y] of GHOST_EYES[id] || []) { light(x, y, 9, '#7bf0ff', .95); ell(x, y, 3.4, 2, '#d8fbff', 0); } } c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-over'; c.shadowColor = '#7b6bff'; c.shadowBlur = px * .05; c.drawImage(s, 0, 0); c.shadowBlur = 0; }
@@ -250,9 +254,26 @@ function gate(x, y, s, col) {
   c.beginPath(); c.ellipse(x, y, 49 * s, 45 * s, 0, 0, T); c.fillStyle = g; c.fill(); c.lineWidth = 5 * s; c.strokeStyle = mix(col, '#ffffff', .25); c.stroke();
   c.globalAlpha = .55; c.lineCap = 'round'; for (let i = 0; i < 5; i++) { c.beginPath(); for (let k = 0; k < 16; k++) { const a = i * T / 5 + k * .16, r = 10 + k * 2.4; c[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r * s, y + Math.sin(a) * r * .9 * s); } c.lineWidth = 2.6 * s; c.strokeStyle = '#fff'; c.stroke(); } c.globalAlpha = 1;
 }
-// Draws the place behind the fight. Units match the battle field; `top` is how much sky sits above it.
-function scene(ctx, st, L, top, R) {
-  c = ctx; const [dark, mid, lamp, hot, glow] = st.pal, H = 34;
+// The painted gate is grey, so every place can give it its own light.
+function paintedGate(x, y, size, col) {
+  let s = bank.get('gate' + col); if (!s) { const p = ready.gate, n = p.width; s = document.createElement('canvas'); s.width = s.height = n; const g = s.getContext('2d'), put = (op, f) => { g.globalCompositeOperation = op; f(); }; g.drawImage(p, 0, 0);
+    put('multiply', () => { g.fillStyle = mix(col, '#ffffff', .12); g.fillRect(0, 0, n, n); }); put('lighter', () => { const q = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n * .27); q.addColorStop(0, 'rgba(255,255,255,.95)'); q.addColorStop(.4, mix(col, '#000000', .55)); q.addColorStop(1, '#000000'); g.fillStyle = q; g.beginPath(); g.arc(n / 2, n / 2, n * .27, 0, T); g.fill(); }); put('destination-in', () => g.drawImage(p, 0, 0)); bank.set('gate' + col, s); }
+  light(x, y, size * 1.05, col, .6); c.imageSmoothingQuality = 'high'; c.drawImage(s, x - size / 2, y - size / 2, size, size);
+}
+const FLOOR = { spire: .565 }; // where the floor begins in each painted place, as a share of its height
+// Draws the place behind the fight. Units match the battle field; `top` is how much sky sits above it and `B` how far the floor must reach.
+function scene(ctx, st, L, top, R, B = 312) {
+  c = ctx; const [dark, mid, lamp, hot, glow] = st.pal, H = 34, pic = ready['place-' + st.id];
+  if (pic && ready.gate) {
+    const k = FLOOR[st.id] || .505, w = Math.max(R - L, 560, (H - top) / k * pic.width / pic.height), x = (L + R - w) / 2, h = w * pic.height / pic.width, cut = pic.height * k;
+    c.imageSmoothingQuality = 'high'; c.drawImage(pic, 0, cut, pic.width, pic.height - cut, x, H, w, Math.max(h * (1 - k), B - H)); c.drawImage(pic, 0, 0, pic.width, cut, x, H - h * k, w, h * k + .6);
+    // The fighters stand out against a slightly quieter floor, lit by the gate.
+    const g = c.createLinearGradient(0, H, 0, B); g.addColorStop(0, 'rgba(6,8,30,.05)'); g.addColorStop(.45, 'rgba(6,8,30,.3)'); g.addColorStop(1, 'rgba(6,8,30,.42)'); c.fillStyle = g; c.fillRect(L, H, R - L, B - H);
+    c.save(); c.beginPath(); c.rect(L, H, R - L, 400); c.clip(); c.scale(1, .5); light(200, H * 2, 190, glow, .42); c.restore();
+    paintedGate(200, H - 38, 112, glow);
+    for (let i = 1; i < 4; i++) { c.beginPath(); c.setLineDash([5, 9]); c.moveTo(200 + (i * 100 - 200) * .8, H + 14); c.lineTo(i * 100, 304); c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = 2; c.stroke(); c.setLineDash([]); }
+    return;
+  }
   const g = c.createLinearGradient(0, top, 0, 120); g.addColorStop(0, mix(dark, '#000000', .25)); g.addColorStop(1, mix(mid, hot, .3)); c.fillStyle = g; c.fillRect(L, top, R - L, 520 - top);
   for (let i = 0; i < 46; i++) { const x = L + (R - L) * ((i * 37 % 100) / 100), y = top + (H - 50 - top) * ((i * 53 % 100) / 100); if (st.id !== 'metro' && y < H - 40) { c.globalAlpha = .25 + (i % 4) * .15; c.fillStyle = '#fff'; c.fillRect(x, y, 1.8, 1.8); } } c.globalAlpha = 1;
   if (st.id === 'keep') { light(320, Math.max(top + 44, H - 92), 80, '#ff4a5a', .6); ell(320, Math.max(top + 44, H - 92), 30, 30, '#ff7a6a', 0); ell(330, Math.max(top + 38, H - 98), 7, 7, '#e0505a', 0); }
@@ -273,5 +294,5 @@ function scene(ctx, st, L, top, R) {
 }
 const crystal2 = (x, y, s, col) => { poly([[x, y - 17 * s], [x + 9 * s, y - 4 * s], [x, y + 10 * s], [x - 9 * s, y - 4 * s]], mix(col, '#ffffff', .3), 2.4); poly([[x, y - 12 * s], [x, y + 5 * s], [x - 5 * s, y - 4 * s]], '#fff', 0); };
 
-MM.art = { sprite, img, paint, load, icon, scene, INK, mix };
+MM.art = { sprite, img, paint, load, icon, scene, src, has: n => !!ready[n], INK, mix };
 })();

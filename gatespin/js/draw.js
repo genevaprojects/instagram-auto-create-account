@@ -145,10 +145,11 @@ function shot(s) {
 }
 
 function backdrop(st) {
-  const key = st.id + cv.width + 'x' + cv.height; if (key === bgKey) return;
+  const key = st.id + cv.width + 'x' + cv.height + A.has('place-' + st.id); if (key === bgKey) return;
   bgKey = key; bg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height; const b = bg.getContext('2d'); b.setTransform(dpr * V.s, 0, 0, dpr * V.s, V.ox * dpr, V.oy * dpr); A.scene(b, st, V.L, V.top, V.R);
   // The barrier, and the bench behind it.
-  b.fillStyle = '#1b1f4a'; b.fillRect(V.L, 308, V.R - V.L, 100); b.fillStyle = '#2c3378'; b.fillRect(V.L, 308, V.R - V.L, 13); b.fillStyle = '#5fe3ff'; b.fillRect(V.L, 308, V.R - V.L, 3); b.strokeStyle = INK; b.lineWidth = 3; b.beginPath(); b.moveTo(V.L, 307); b.lineTo(V.R, 307); b.moveTo(V.L, 322); b.lineTo(V.R, 322); b.stroke();
+  const W = V.R - V.L, band = (y, h, a, z) => { const q = b.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, a); q.addColorStop(1, z); b.fillStyle = q; b.fillRect(V.L, y, W, h); };
+  band(294, 14, 'rgba(95,227,255,0)', 'rgba(95,227,255,.3)'); band(308, 100, '#262c68', '#12153a'); band(308, 13, '#5462bd', '#2a3277'); b.fillStyle = '#8df0ff'; b.fillRect(V.L, 308, W, 3); band(323, 9, 'rgba(3,4,20,.5)', 'rgba(3,4,20,0)'); b.strokeStyle = INK; b.lineWidth = 3; b.beginPath(); b.moveTo(V.L, 307); b.lineTo(V.R, 307); b.moveTo(V.L, 322); b.lineTo(V.R, 322); b.stroke();
   b.fillStyle = 'rgba(0,0,0,.13)'; for (let x = V.L + (400 - V.L) % 80; x < V.R; x += 80) b.fillRect(x - .8, 323, 1.6, 90);
 }
 function zone(z, t) {
@@ -179,7 +180,7 @@ D.frame = (run, B, ui, dt, t) => {
     c.beginPath(); c.ellipse(x, y + 20, z === 'board' ? 39 : 33, z === 'board' ? 13 : 11, 0, 0, T); c.fillStyle = fill; c.fill(); c.lineWidth = line ? 3 : 1.5; c.strokeStyle = line || 'rgba(255,255,255,.16)'; c.setLineDash(line || u ? [] : [5, 5]); c.stroke(); c.setLineDash([]);
     if (tag) p.tag = tag, (D.tags = D.tags || []).push([tag, x, y, line]);
   }
-  txt(`${run.board.filter(u => u && !D.hide.has(u.id)).length}/${C.lim.hands(run)} fielded`, 6, 315.5, 12.5, full ? '#ffe08a' : '#eef1ff', 2.6, 'left');
+  if (!ui.sel) box(141, 306, 118, 19, 9.5, '#1b2054', 2); if (!ui.sel) txt(`${run.board.filter(u => u && !D.hide.has(u.id)).length}/${C.lim.hands(run)} on the field`, 200, 316, 13, full ? '#ffe08a' : '#eef1ff', 3);
 
   for (const r of rings) if (r.fill) { c.globalAlpha = .45 * (1 - r.t / r.d); c.fillStyle = r.col; c.beginPath(); c.ellipse(r.x, r.y, r.r, r.r * .7, 0, 0, T); c.fill(); c.globalAlpha = 1; }
   if (dim > .02) { c.globalAlpha = dim; c.fillStyle = '#050618'; c.fillRect(V.L, V.top, V.R - V.L, 420 - V.top); c.globalAlpha = 1; dim *= Math.pow(.02, dt); }
@@ -214,7 +215,7 @@ D.poster = (el, st, crew, room) => {
   const r = el.getBoundingClientRect(), w = r.width, h = r.height; if (!w) return;
   const k = Math.min(2, globalThis.devicePixelRatio || 1); el.width = w * k; el.height = h * k; const g = el.getContext('2d');
   const wide = w > h, flat = wide && h <= 520, s = Math.max(w / (wide ? 900 : 400), h / (wide ? 640 : 860)), W = w / s, top = -(h / s - (wide ? 376 : 520)), L = 200 - W / 2;
-  g.setTransform(k * s, 0, 0, k * s, -L * k * s, -top * k * s); A.scene(g, st, L, top, 200 + W / 2); g.fillStyle = 'rgba(6,8,30,.4)'; g.fillRect(L, 310, W, 260);
+  g.setTransform(k * s, 0, 0, k * s, -L * k * s, -top * k * s); A.scene(g, st, L, top, 200 + W / 2, top + h / s); if (!A.has('place-' + st.id)) { g.fillStyle = 'rgba(6,8,30,.4)'; g.fillRect(L, 310, W, 260); }
   g.setTransform(k, 0, 0, k, 0, 0);
   const pic = (kind, id, x, y, z) => { if (z <= 0) return; if (MM.NAMES[id] || id === 'clunk') kind = 'pal'; if (kind === 'hero' || kind === 'pal') { g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x, y + z * .4, z * .32, z * .07, 0, 0, T); g.fill(); } g.drawImage(A.sprite(kind, id, 320), x - z / 2, y - z / 2, z, z); };
   if (flat) { crew.forEach((f, i) => pic('hero', f, w * .23 + (i - 2) * w * .078, h * .78 + (i === 2 ? 8 : 0), i === 2 ? h * .36 : h * .25)); return; }

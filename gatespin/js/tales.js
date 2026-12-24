@@ -20,7 +20,7 @@ U.scene = (sc, done) => {
     const body = `<canvas class="set" aria-hidden="true"></canvas><div class="stop"><span class="chip"><b>${sc.t}</b></span>${ask ? '' : '<button class="btn sm" data-a="skip">Skip</button>'}</div>${pic(0)}${pic(1)}
       <div class="say ${w ? '' : 'tell'}"><h2 ${w ? '' : 'class="sr"'}>${w ? title(w) : sc.t}</h2><p aria-live="polite">${t}</p>${ask ? `<div class="foot"><button class="btn go" data-a="pick" data-v="end_close">Close the gate for good</button><button class="btn go" data-a="pick" data-v="end_name">Buy back one name</button></div>` : `<button class="btn go sm" data-a="next">${fin ? 'Continue' : 'Next'}</button>`}</div>`;
     U.open(body, { next, skip: () => { au.play('tap'); if (sc.ask) { n = lines.length - 1; slot = ['clunk', 'king']; show(); } else end(); }, pick: v => { au.play('rank'); end(v); } }, { close: false, cls: 'scene', keep: !first, after: b => {
-      const e = b.querySelector('.set'), k = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight, g = e.getContext('2d'), wide = W > H, s = Math.max(W / (wide ? 760 : 420), H / (wide ? 470 : 700)); e.width = W * k; e.height = H * k; const L = 200 - W / s / 2, top = -(H / s - 330) * .62; g.setTransform(k * s, 0, 0, k * s, -L * k * s, -top * k * s); A.scene(g, STAGES[sc.at], L, top, 200 + W / s / 2); g.fillStyle = 'rgba(6,8,30,.42)'; g.fillRect(L, top, W / s, H / s);
+      const e = b.querySelector('.set'), k = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight, g = e.getContext('2d'), wide = W > H, s = Math.max(W / (wide ? 760 : 420), H / (wide ? 470 : 700)); e.width = W * k; e.height = H * k; const L = 200 - W / s / 2, top = -(H / s - 330) * .62; g.setTransform(k * s, 0, 0, k * s, -L * k * s, -top * k * s); A.scene(g, STAGES[sc.at], L, top, 200 + W / s / 2, top + H / s); g.fillStyle = 'rgba(6,8,30,.42)'; g.fillRect(L, top, W / s, H / s);
       b.querySelector('.go').focus({ preventScroll: true });
     } });
   };
@@ -62,7 +62,7 @@ U.drawMap = b => b.querySelectorAll('[data-map]').forEach(e => {
   for (let i = 0; i < 5; i++) { const [a, c] = SPOT[i], [x, y] = SPOT[i + 1], on = SV.open.stage(i + 1); g.beginPath(); g.moveTo(a, c); g.quadraticCurveTo((a + x) / 2 + (i % 2 ? 9 : -9), (c + y) / 2 + 4, x, y); g.setLineDash(on ? [] : [1.4, 2.4]); g.lineWidth = on ? 1.3 : .8; g.strokeStyle = on ? '#ffce4a' : 'rgba(180,190,240,.6)'; g.stroke(); g.setLineDash([]); }
   SPOT.forEach(([x, y], i) => { g.save(); g.translate(x, y); g.scale(1, ry); const c = STAGES[i].pal[4], q = g.createRadialGradient(0, 0, 0, 0, 0, 15); q.addColorStop(0, c + (SV.open.stage(i) ? 'aa' : '33')); q.addColorStop(1, c + '00'); g.fillStyle = q; g.fillRect(-15, -15, 30, 30); g.restore(); });
 });
-U.place = i => `<div class="placeinfo"><h3>${U.badge(i, ';width:27px;height:27px;font-size:16px;border-radius:7px')}${STAGES[i].name}</h3><p>${PLACES[i]}</p><p class="rule">${STAGES[i].rule}</p></div>`;
+U.place = i => `<div class="placeinfo"><div class="view" style="background-image:url(${A.src('place-' + STAGES[i].id)})"></div><h3>${U.badge(i, ';width:27px;height:27px;font-size:16px;border-radius:7px')}${STAGES[i].name}</h3><p>${PLACES[i]}</p><p class="rule">${STAGES[i].rule}</p></div>`;
 
 // ---- partners ----
 const needs = k => MM.DEMO && PALS[k].from > 1 ? 'Play the full game' : k === 'aurel' ? 'Find another ending' : `Clear ${STAGES[PALS[k].from].name}`;

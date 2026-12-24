@@ -121,10 +121,11 @@ test('every partner is complete', () => {
   for (const k in PALS) for (const f of ['name', 'short', 'job', 'fam', 'bio', 'pas', 'win', 'lose', 'pow', 'desc', 'col']) assert.equal(typeof PALS[k][f], 'string', k + ' ' + f);
 });
 
-test('every painted character has its picture', () => {
+test('every painted character, place and icon has its picture', () => {
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
   const names = fs.readFileSync(path.join(root, 'js/art.js'), 'utf8').match(/const CAST = \[([^\]]+)\]/)[1].match(/\w+/g);
   names.push(...Object.keys(globalThis.MM.FORMS), ...Object.keys(globalThis.MM.MONS));
   assert.equal(new Set(names).size, 80);
-  for (const n of names) assert.ok(fs.statSync(path.join(root, 'art', n + '.webp')).size > 5000, n);
+  names.push('gate', 'logo', ...globalThis.MM.STAGES.map(s => 'place-' + s.id), ...['crew', 'ups', 'book', 'awards', 'daily', 'gem', 'heart', 'deck'].map(k => 'ui-' + k));
+  for (const n of names) assert.ok(fs.statSync(path.join(root, 'art', n + '.webp')).size > 4000, n);
 });
