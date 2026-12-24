@@ -2,9 +2,10 @@
 // No DOM here, so the test bots and the page use the same rules.
 (() => {
 const MM = globalThis.MM;
-const { FAMS, SYMS, FAM, BOND, BOND_AT, FORMS, FUSE, LEGENDS, TRAITS, SKILLS, RELICS, MONS, STAGES, DIFFS, LOADS, ORDERS, UPS, DAILY, PALS, DOORS, EVENTS } = MM;
+const { FAMS, SYMS, FAM, BOND, BOND_AT, FORMS, FUSE, LEGENDS, TRAITS, SKILLS, RELICS, MONS, STAGES, DIFFS, LOADS, ORDERS, UPS, DAILY, PALS, DOORS, EVENTS, LUCK, POWERS, NEWR, DUOS, MARKS, OMENS, TWISTS, DEPTHS } = MM;
 
-const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]], VEES = [[0,4,2],[6,4,8]], ELLS = [[0,6,8],[2,8,6]];
+const lines = run => [...LINES, ...(run && M(run, 'rails') ? VEES : []), ...(run && M(run, 'corners') ? ELLS : [])];
 const EVO = { 1: 2, 2: 4 };       // feed points to the next star
 const LV = 3;                      // feed points per level after that
 const GIFT = 4;                     // spins without a line before the gift serves
@@ -45,12 +46,16 @@ function mods(run) {
   add(LOADS[run.load].m);
   for (const u of UPS) if (run.ups[u.id]) add(u.m, run.ups[u.id]);
   for (const c of run.relics) add(RELICS[c].m);
+  for (const d of duos(run)) add(d.m);
+  if (run.omen) add(OMENS[run.omen].m);
+  for (let i = 0; i < (run.depth || 0); i++) { add(DEPTHS[i].m); add({ monHp: .1 }); }
   for (const k in run.hunter.skills) add(SKILLS[k].m, run.hunter.skills[k]);
   if (run.pal) add(PALS[run.pal].m);
   for (const d of run.daily || []) add(DAILY.find(x => x.id === d).m);
   Object.defineProperty(run, '_m', { value: m, writable: true, configurable: true, enumerable: false });
   return m;
 }
+const duos = run => DUOS.filter(d => run.relics.includes(d.a) && run.relics.includes(d.b));
 const M = (run, k) => mods(run)[k] || 0;
 const dirty = run => { if (run._m) run._m = null; };
 
@@ -63,9 +68,11 @@ const lim = {
   wall: run => Math.max(5, 20 + M(run, 'wall')),
   interest: run => Math.max(0, 10 + M(run, 'interest')),
   spin: run => {
-    if (run.gratis || run.spins < M(run, 'free')) return 0;
+    if (run.phase === 'battle' && run.rushN || run.gratis || run.spins < M(run, 'free')) return 0;
     return Math.max(3, 10 + 4 * (run.spins - M(run, 'free')) - M(run, 'spinDisc') - (run.next.cheap || 0));
   },
+  // Kills needed for a free spin in the middle of a fight.
+  rush: run => Math.max(3, Math.round((4 + run.wave * .28) / (1 + M(run, 'rush')))),
   reroll: run => run.freeRerolls > 0 ? 0 : 12 + 8 * run.rerolls,
 };
 
@@ -82,6 +89,7 @@ function newRun(o) {
     board: Array(CELLS).fill(null), bench: Array(BENCH).fill(null), uid: 1,
     relics: [], hunter: { lv: 1, xp: 0, skills: {} }, rank: o.rank || 0, picks: 0, skillOpts: null, shades: [], fallen: [], raise: null, ult: 0,
     pal: o.pal || null, plv: o.plv || 0, pw: 0, hot: 0, cold: null, gratis: false, door: null, doors: null, tale: null, tales: [], next: {},
+    omen: null, twist: null, marks: {}, mk: Array(9).fill(null), pmk: [null, null, null], rush: 0, rushN: 0, heat: 0, depth: o.depth || 0, known: o.known ?? NEWR.length, spot: null, unl: 0, prr: 0,
     offer: null, rerolls: 0, freeRerolls: 0, order: null, orderIdx: -1,
     stats: { spins: 0, lines: 0, kills: 0, fused: 0, fed: 0, orders: 0, best: 0, dmg: {}, bossKills: 0, cleanRow: 0, maxField: 0, stolen: 0 },
     seen: [], ev: [], over: null,
@@ -96,7 +104,8 @@ function newRun(o) {
   run.dry = lim.gift(run);
   fillReels(run);
   newOrder(run);
-  if (M(run, 'heirloom')) { run.offer = { kind: 'heirloom', opts: relicOpts(run, 3) }; run.phase = 'reward'; }
+  if (o.omens) { run.offer = { kind: 'omen', opts: omenOpts(run) }; run.phase = 'reward'; }
+  else if (M(run, 'heirloom')) { run.offer = { kind: 'heirloom', opts: relicOpts(run, 3) }; run.phase = 'reward'; }
   return run;
 }
 const waves = run => run.endless ? Infinity : run.daily ? 12 : DIFFS[run.diff].waves;
@@ -117,18 +126,25 @@ function newOrder(run) {
 // ---------- reels ----------
 const table = run => run.curse ? { ...run.deck, curse: run.curse } : run.deck;
 const draw = run => weighted(run, table(run));
+// The mark on a freshly drawn rune, if it has one. Three marks in a deck of 24 means one rune in eight.
+function mark(run) {
+  const ks = Object.keys(run.marks); if (!ks.length) return null;
+  const n = Object.values(run.deck).reduce((a, b) => a + b, 0), sum = ks.reduce((a, k) => a + run.marks[k], 0);
+  let r = rnd(run) * Math.max(n, sum * 1.6); for (const k of ks) { r -= run.marks[k]; if (r < 0) return k; } return null;
+}
 function fillReels(run) {
   run.grid = Array.from({ length: 9 }, () => draw(run));
   run.peek = [0, 1, 2].map(() => draw(run));
+  run.mk = run.grid.map(() => mark(run)); run.pmk = run.peek.map(() => mark(run));
   // Never open a wave on a line that was not paid for.
-  for (let g = 0; g < 30 && wins(run.grid).length; g++) run.grid = Array.from({ length: 9 }, () => draw(run));
+  for (let g = 0; g < 30 && wins(run.grid, run).length; g++) run.grid = Array.from({ length: 9 }, () => draw(run));
   run.used = []; run.held = [];
 }
 
-function wins(grid) {
-  const out = [];
-  LINES.forEach((cells, i) => {
-    const s = cells.map(c => grid[c]);
+function wins(grid, run) {
+  const out = [], hex = run && M(run, 'hexwild');
+  lines(run).forEach((cells, i) => {
+    const s = cells.map(c => hex && grid[c] === 'curse' ? 'wild' : grid[c]);
     if (s.includes('curse')) return;
     const real = s.filter(x => x !== 'wild');
     if (!real.length) out.push({ i, cells, sym: 'legend', wild: true });
@@ -137,7 +153,10 @@ function wins(grid) {
   return out;
 }
 
-const canSpin = run => (run.phase === 'prep' || run.phase === 'battle') && run.coins >= lim.spin(run);
+// With the Blood Lever a spin can be paid from the barrier when the coins are gone.
+const blood = run => run.coins < lim.spin(run) && !!M(run, 'blood') && run.hp > 2;
+const canSpin = run => (run.phase === 'prep' || run.phase === 'battle') && (run.coins >= lim.spin(run) || blood(run));
+const canNudge = run => run.spins > 0 && (run.nudges > 0 || !!M(run, 'tilt') && run.coins >= M(run, 'tilt'));
 function toggleHold(run, i) {
   if (run.used.includes(i) || run.grid[i] === 'curse') return false;
   const k = run.held.indexOf(i);
@@ -148,28 +167,34 @@ function toggleHold(run, i) {
 
 function spin(run) {
   if (!canSpin(run)) return null;
-  const cost = lim.spin(run);
-  run.coins -= cost; run.gratis = false; run.spins++; run.stats.spins++;
+  const red = blood(run), cost = red ? 0 : lim.spin(run), rush = run.phase === 'battle' && run.rushN > 0;
+  if (red) run.hp -= 2;
+  // A Rush spin is free and does not make the next one dearer.
+  if (rush) { run.rushN--; run.spins = Math.max(1, run.spins); } else { run.coins -= cost; run.gratis = false; run.spins++; }
+  run.stats.spins++;
   if (run.phase === 'battle') emit(run, 'battlespin');
   const held = [...run.held];
-  for (let i = 0; i < 9; i++) if (!held.includes(i)) run.grid[i] = draw(run);
-  run.peek = [0, 1, 2].map(() => draw(run));
-  return settle(run, { held, spun: true, cost });
+  // Anchored runes stay by themselves, up to three of them so the reels never jam.
+  let stay = 3; run.mk.forEach((m, i) => { if (m === 'anchor' && stay && !run.used.includes(i) && !held.includes(i) && run.grid[i] !== 'curse') { held.push(i); stay--; } });
+  for (let i = 0; i < 9; i++) if (!held.includes(i)) { run.grid[i] = draw(run); run.mk[i] = mark(run); }
+  run.peek = [0, 1, 2].map(() => draw(run)); run.pmk = run.peek.map(() => mark(run));
+  return settle(run, { held, spun: true, cost, rush, red });
 }
 function nudge(run, col) {
-  if (run.nudges <= 0 || !run.spins || (run.phase !== 'prep' && run.phase !== 'battle')) return null;
-  run.nudges--;
-  const g = run.grid;
+  if (!canNudge(run) || (run.phase !== 'prep' && run.phase !== 'battle')) return null;
+  if (run.nudges > 0) run.nudges--; else run.coins -= M(run, 'tilt');
+  const g = run.grid, k = run.mk;
   g[col + 6] = g[col + 3]; g[col + 3] = g[col]; g[col] = run.peek[col]; run.peek[col] = draw(run);
+  k[col + 6] = k[col + 3]; k[col + 3] = k[col]; k[col] = run.pmk[col]; run.pmk[col] = mark(run);
   // Only lines through the moved reel can newly pay.
   return settle(run, { held: [], col });
 }
 
 function settle(run, how) {
-  let lines = wins(run.grid);
+  let lines = wins(run.grid, run);
   // A nudge never pays twice for a line that was already used and did not change.
   if (how.col != null) lines = lines.filter(l => l.cells.some(c => c % 3 === how.col));
-  const res = { lines, heroes: [], coins: 0, legend: false, held: how.held, col: how.col, cost: how.cost, tier: 0 };
+  const res = { lines, heroes: [], coins: 0, legend: false, held: how.held, col: how.col, cost: how.cost, rush: how.rush, tier: 0, sparks: 0, marks: [] };
   run.held = [];
   run.used = [...new Set(lines.flatMap(l => l.cells))];
   const n = lines.length;
@@ -182,16 +207,21 @@ function settle(run, how) {
     run.dry = 0; run.stats.lines += n; run.stats.best = Math.max(run.stats.best, n);
     emit(run, 'line', n);
     for (let k = 2; k <= n; k++) emit(run, 'multi' + k);
+    run.heat += M(run, 'snow');
+    if (run.phase === 'battle') { emit(run, 'cast', n); if (n >= 3) emit(run, 'cast3'); }
     if (how.col != null) emit(run, 'nudgeline');
     const wl = lines.filter(l => l.wild).length; if (wl) emit(run, 'wildline', wl);
     const hl = lines.filter(l => l.cells.some(c => how.held.includes(c))).length; if (hl) emit(run, 'heldline', hl);
-    res.coins += n * M(run, 'lineCoin') + (n >= 2 ? 6 * (n - 1) : 0);
+    res.coins += n * (M(run, 'lineCoin') + (run.twist === 'lucky' ? 12 : 0)) + (n >= 2 ? 6 * (n - 1) : 0);
     const starred = n >= 3 || (M(run, 'fifth') && how.spun && run.spins % 5 === 0);
     lines.forEach((l, i) => {
+      // Marks pay once per line they are part of.
+      const mk = l.cells.map(c => run.mk[c]); l.cells.forEach(c => { if (run.mk[c] && MARKS[run.mk[c]] && !MARKS[run.mk[c]].stay) res.marks.push([c, run.mk[c]]); });
+      for (const k of mk) { if (k === 'gild') res.coins += 10; if (k === 'spark') { charge(run, 25); res.sparks += 2; } if (k === 'mend') { run.hp = Math.min(lim.wall(run), run.hp + 1); } if (k === 'clover') { run.gratis = true; res.free = true; } }
       if (l.sym === 'coin') { res.coins += 34 * (1 + M(run, 'coinMul')); return; }
-      const two = starred && (n < 3 || i === 0) || rnd(run) < M(run, 'star2');
+      const two = mk.includes('star') || starred && (n < 3 || i === 0) || rnd(run) < M(run, 'star2');
       const call = () => res.heroes.push(l.sym === 'legend' ? pick(run, LEGENDS) : two ? l.sym + pick(run, ['A2', 'B2']) : l.sym);
-      call();
+      call(); if (mk.includes('echo')) call();
       if (l.sym !== 'legend' && rnd(run) < M(run, 'double')) res.heroes.push(l.sym);
       if (!run.firstLine && M(run, 'firstExtra') && l.sym !== 'legend') res.heroes.push(l.sym);
       run.firstLine = true;
@@ -282,23 +312,50 @@ const evoOptions = u => {
   if (F.star === 2) return [F.next];
   return [];
 };
+// A random power, up to four on one hero. The page reads the event to show the roll.
+function givePower(run, u) {
+  u.pw = u.pw || []; if (u.pw.length >= 4) return null;
+  const k = pick(run, Object.keys(POWERS).filter(k => !u.pw.includes(k) && !(k === 'blast' && isMelee(u.f) && FORMS[u.f].splash)));
+  u.pw.push(k); emit(run, 'power', 1, { id: u.id, k }); if (u.pw.length >= 3) emit(run, 'power3'); return k;
+}
+// Swaps one power for another random one. Each try in a wave costs more.
+const rerollCost = run => 12 + 8 * (run.prr || 0);
+function rerollPower(run, p, i) {
+  const u = at(run, p), c = rerollCost(run); if (!u || !u.pw?.[i] || run.coins < c) return null;
+  const old = u.pw[i], pool = Object.keys(POWERS).filter(k => !u.pw.includes(k)); run.coins -= c; run.prr = (run.prr || 0) + 1;
+  u.pw[i] = pick(run, pool); emit(run, 'power', 1, { id: u.id, k: u.pw[i], old }); return u.pw[i];
+}
+// What a plain merge would do, before luck. The page shows this while a hero is held over another.
+function outcome(eater, food) {
+  const pts = feedValue(eater, food), n = need(eater), to = eater.xp + pts, star = FORMS[eater.f].star;
+  if (star < 3) return { pts, n, to, up: to >= n ? 'star' : null, star: star + 1 };
+  const lv = Math.floor(to / n); return { pts, n, to, up: !lv ? null : Math.floor((eater.lv + lv) / 2) > Math.floor(eater.lv / 2) && (eater.pw || []).length < 4 ? 'power' : 'level' };
+}
+// How a merge turned out. `run.unl` counts plain merges since the last lucky one.
+const luckOf = run => Math.min(.75, LUCK.great + LUCK.perfect + LUCK.wonder + (run.unl || 0) * LUCK.pity);
+function rollMerge(run) {
+  const p = luckOf(run), x = rnd(run); if (x >= p) { run.unl = (run.unl || 0) + 1; return null; }
+  run.unl = 0; const y = x / p, all = LUCK.great + LUCK.perfect + LUCK.wonder;
+  return y < LUCK.wonder / all ? 'wonder' : y < (LUCK.wonder + LUCK.perfect) / all ? 'perfect' : 'great';
+}
 function gain(run, u, pts) {
   u.xp += pts; u.mass += pts;
-  if (FORMS[u.f].star >= 3) while (u.xp >= LV) { u.xp -= LV; u.lv++; if (u.lv >= 5) emit(run, 'lv5'); }
+  if (FORMS[u.f].star >= 3) while (u.xp >= LV) { u.xp -= LV; u.lv++; if (u.lv >= 5) emit(run, 'lv5'); if (u.lv % 2 === 0) givePower(run, u); }
 }
 function feed(run, a, b) {
   const food = at(run, a), eater = at(run, b);
   if (!food || !eater || food === eater) return null;
-  const pts = feedValue(eater, food);
+  const luck = rollMerge(run), base = feedValue(eater, food), left = Math.max(0, need(eater) - eater.xp), pts = luck === 'great' ? base * 2 : luck ? Math.max(base * 2, left) : base;
   run[a.z][a.i] = null;
   const got = [];
   for (const t of food.tr) if (t !== 'filling' && eater.tr.length < 3 && !eater.tr.includes(t)) { eater.tr.push(t); got.push(t); }
-  gain(run, eater, pts);
-  run.stats.fed++; emit(run, 'feed');
+  for (const k of food.pw || []) if ((eater.pw = eater.pw || []).length < 4 && !eater.pw.includes(k)) eater.pw.push(k);
+  gain(run, eater, pts); if (luck === 'wonder') { givePower(run, eater); emit(run, 'wonder'); }
+  run.stats.fed++; emit(run, 'feed'); if (M(run, 'bell')) rushUp(run, M(run, 'bell'));
   // Two star heroes have one way up, so it happens at once.
   if (evoReady(eater) && FORMS[eater.f].star === 2) evolve(run, eater, 0);
   checkBond(run);
-  return { pts, got, eater, evolve: evoReady(eater) };
+  return { pts, luck, got, eater, evolve: evoReady(eater) };
 }
 function evolve(run, u, i) {
   if (!evoReady(u)) return false;
@@ -308,6 +365,7 @@ function evolve(run, u, i) {
   u.f = id; u.xp = 0;
   if (!run.seen.includes(id)) run.seen.push(id);
   emit(run, FORMS[id].star === 2 ? 'star2' : 'star3');
+  if (FORMS[id].star === 3) givePower(run, u);
   u.mass -= left; if (left > 0) gain(run, u, left);
   if (evoReady(u) && FORMS[u.f].star === 2) evolve(run, u, 0);
   checkBond(run);
@@ -322,6 +380,7 @@ function fuse(run, a, b) {
   const mass = x.mass + y.mass;
   y.f = id; y.xp = 0; y.mass = 6; y.id = run.uid++;
   for (const t of x.tr) if (y.tr.length < 3 && !y.tr.includes(t)) y.tr.push(t);
+  y.pw = [...new Set([...(y.pw || []), ...(x.pw || [])])].slice(0, 3); givePower(run, y);
   gain(run, y, Math.max(0, mass - 6));
   if (!run.seen.includes(id)) run.seen.push(id);
   run.stats.fused++;
@@ -342,36 +401,40 @@ function bonds(run) {
 }
 function checkBond(run) { const f = bonds(run); for (const k in f) if (f[k].tier === 2) { emit(run, 'bond4'); break; } }
 
+// Kills charge a free spin. At most three wait at a time.
+function rushUp(run, n) { run.rush += n; while (run.rush >= lim.rush(run)) { if (run.rushN >= 3) { run.rush = lim.rush(run); break; } run.rush -= lim.rush(run); run.rushN++; emit(run, 'rush'); } }
+
 // Final numbers for one hero in its place.
 function stats(run, u, cell = 4) {
   const F = FORMS[u.f], B = F.base || FAM[F.fam], fa = F.base ? {} : FAM[F.fam];
   const g = k => F[k] ?? fa[k] ?? 0;
   const T = {}; for (const t of u.tr) for (const k in TRAITS[t].m) T[k] = (T[k] || 0) + TRAITS[t].m[k];
+  const P = {}; for (const p of u.pw || []) for (const k in POWERS[p].m) P[k] = (P[k] || 0) + POWERS[p].m[k];
   const fl = bonds(run), X = {};
   for (const k in BOND) if (fl[k].tier) X[BOND[k].key] = BOND[k].v[fl[k].tier - 1] * (1 + M(run, 'bond'));
   const front = cell < 4;
-  let dmg = 1 + M(run, 'dmg') + (X.dmg || 0) + (T.dmg || 0) + M(run, 'fam_' + F.fam) + (F.fam2 ? M(run, 'fam_' + F.fam2) : 0)
+  let dmg = 1 + M(run, 'dmg') + (X.dmg || 0) + (T.dmg || 0) + (P.dmg || 0) + M(run, 'fam_' + F.fam) + (F.fam2 ? M(run, 'fam_' + F.fam2) : 0)
     + (F.star === 4 ? M(run, 'fusion') : 0) + (front ? 0 : M(run, 'backDmg')) + (F.star === 1 ? M(run, 'star1') : 0)
     + (M(run, 'solo') && fielded(run) <= 4 ? M(run, 'solo') : 0)
-    + Math.min(.4, Math.floor(run.coins / 25) * M(run, 'hoard')) + run.deck.wild * M(run, 'wildDmg');
-  const hp = 1 + M(run, 'hp') + (X.hp || 0) + (T.hp || 0) + M(run, 'famhp_' + F.fam) + (front ? M(run, 'frontHp') : 0);
-  let aura = 0, auraD = 0;
-  for (const o of run.board) if (o) { aura = Math.max(aura, FORMS[o.f].auraSpd || 0); auraD = Math.max(auraD, FORMS[o.f].auraDmg || 0); }
+    + Math.min(.4, Math.floor(run.coins / 25) * M(run, 'hoard')) + run.deck.wild * M(run, 'wildDmg') + (run.heat || 0) + (run.spot === cell && M(run, 'spot') ? 1 : 0);
+  const hp = 1 + M(run, 'hp') + (X.hp || 0) + (T.hp || 0) + (P.hp || 0) + M(run, 'famhp_' + F.fam) + (front ? M(run, 'frontHp') : 0);
+  let aura = 0, auraD = 0, lead = 0;
+  for (const o of run.board) if (o) { aura = Math.max(aura, FORMS[o.f].auraSpd || 0); if (o.pw?.includes('leader')) lead = POWERS.leader.m.aura; auraD = Math.max(auraD, FORMS[o.f].auraDmg || 0); }
   dmg += auraD;
   const lv = 1 + .13 * u.lv;
   return {
     maxHp: Math.round(B.hp * F.mul * (F.hpMul || 1) * hp * lv),
     atk: B.atk * F.mul * (F.atkMul || 1) * dmg * lv,
-    spd: B.spd * (F.spdMul || 1) * Math.max(.2, 1 + M(run, 'aspd') + (X.aspd || 0) + (T.aspd || 0) + aura),
-    rng: B.rng * (F.rngMul || 1) * (1 + (T.rng || 0)),
+    spd: B.spd * (F.spdMul || 1) * Math.max(.2, 1 + M(run, 'aspd') + (X.aspd || 0) + (T.aspd || 0) + (P.aspd || 0) + aura + lead),
+    rng: B.rng * (F.rngMul || 1) * (1 + (T.rng || 0)) * (run.twist === 'fog' && B.rng > 110 ? .72 : 1),
     armor: Math.min(.75, 1 - (1 - g('armor')) * (1 - (X.armor || 0)) * (1 - (T.armor || 0))),
     regen: (X.regen || 0) + (T.regen || 0) + M(run, 'regen'),
-    leech: g('leech') + (T.leech || 0), crit: .05 + g('crit') + (T.crit || 0) + M(run, 'crit'), critDmg: 1.8 + M(run, 'critDmg'),
-    thorns: g('thorns') + (T.thorns || 0), stun: g('stun') + (T.stun || 0), boss: T.boss || 0, coin: T.coin || 0,
-    shield: T.shield || 0, revive: (T.revive || 0) + M(run, 'revive'),
-    shots: g('shots') || 1, pierce: g('pierce'), chain: g('chain'), splash: g('splash') * (1 + M(run, 'splash')),
-    burn: g('burn') * (1 + M(run, 'burn')), slow: Math.min(.8, g('slow') * (1 + M(run, 'slowMul'))), freeze: g('freeze'),
-    shatter: g('shatter'), vuln: g('vuln'), execute: g('execute'), knock: g('knock'), taunt: g('taunt'),
+    leech: g('leech') + (T.leech || 0) + (P.leech || 0), crit: .05 + g('crit') + (T.crit || 0) + M(run, 'crit'), critDmg: 1.8 + M(run, 'critDmg'),
+    thorns: g('thorns') + (T.thorns || 0) + (P.thorns || 0), stun: g('stun') + (T.stun || 0), boss: T.boss || 0, coin: T.coin || 0,
+    shield: (T.shield || 0) + (P.shield || 0), zap: P.zap || 0, again: P.again || 0, midas: P.midas || 0, revive: (T.revive || 0) + M(run, 'revive'),
+    shots: g('shots') || 1, pierce: g('pierce'), chain: g('chain'), splash: (g('splash') + (P.splash || 0) * (g('splash') ? .5 : 1)) * (1 + M(run, 'splash')),
+    burn: (g('burn') + (P.burn || 0)) * (1 + M(run, 'burn')), slow: Math.min(.8, Math.max(g('slow'), P.slow || 0) * (1 + M(run, 'slowMul'))), freeze: g('freeze') + (P.freeze || 0),
+    shatter: g('shatter'), vuln: g('vuln'), execute: Math.max(g('execute'), P.execute || 0), knock: g('knock'), taunt: g('taunt'),
     heal: g('heal') * (1 + M(run, 'heal')), healN: g('healN') || 1, over: g('over'), both: g('both'), shieldAll: g('shieldAll'),
   };
 }
@@ -426,8 +489,11 @@ function takeShade(run, i) {
 // ---------- rewards ----------
 function relicOpts(run, n, minR = 1) {
   const out = [];
-  const pool = Object.keys(RELICS).filter(c => !run.relics.includes(c));
-  for (let i = 0; i < n && pool.length > out.length; i++) {
+  const locked = NEWR.slice(run.known), pool = Object.keys(RELICS).filter(c => !run.relics.includes(c) && !locked.includes(c));
+  // Holding half of a pair makes the other half more likely to turn up.
+  const half = DUOS.filter(d => run.relics.includes(d.a) !== run.relics.includes(d.b)).map(d => run.relics.includes(d.a) ? d.b : d.a).filter(c => pool.includes(c) && RELICS[c].r >= minR);
+  if (half.length && n > 1 && rnd(run) < .4) out.push({ t: 'relic', id: pick(run, half) });
+  while (out.length < n && pool.length > out.length) {
     const r = rnd(run), want = Math.max(minR, r < .14 ? 3 : r < .5 ? 2 : 1);
     let p = pool.filter(c => RELICS[c].r === want && !out.some(o => o.id === c));
     if (!p.length) p = pool.filter(c => !out.some(o => o.id === c));
@@ -455,6 +521,18 @@ function deckOpts(run, n) {
   }
   return out;
 }
+const markOpt = run => { const k = pick(run, Object.keys(MARKS)); return { t: 'mark', k, n: MARKS[k].n }; };
+function omenOpts(run) { const pool = Object.keys(OMENS), out = []; while (out.length < 3) out.push({ t: 'omen', id: pool.splice(ri(run, pool.length), 1)[0] }); return out; }
+function takeOmen(run, id) {
+  const n = OMENS[id].now || {}; run.omen = id; dirty(run);
+  if (n.coins) run.coins += n.coins; if (n.wild) run.deck.wild += n.wild;
+  if (n.school) FAMS.slice().sort((a, b) => run.deck[b] - run.deck[a]).slice(n.school).forEach(f => { run.deck[f] = 0; });
+  for (const k in n.marks || {}) run.marks[k] = (run.marks[k] || 0) + n.marks[k];
+  if (n.shade) run.shades.push({ k: n.shade, lv: 1 });
+  if (n.relic) { const o = relicOpts(run, 1, n.relic)[0]; takeRelic(run, o.id); run.found = o.id; }
+  run.hp = lim.wall(run); run.nudges = lim.nudges(run); run.curse = M(run, 'hexEach'); fillReels(run);
+  return n.legend ? arrive(run, pick(run, LEGENDS)) : null;
+}
 function quickOpts(run) {
   const o = [{ t: 'coins', n: 38 + run.wave * 3 }];
   if (run.hp < lim.wall(run)) o.push({ t: 'fix', n: 6 });
@@ -467,7 +545,7 @@ function makeOffer(run) {
   if (run.door === 'hollow') return { kind: 'relic', opts: relicOpts(run, n, 3) };
   if (k === 'boss' || k === 'elite') return { kind: 'relic', opts: relicOpts(run, n, 2) };
   if (run.wave % 2 === 0) return { kind: 'relic', opts: relicOpts(run, n - 1).concat([pick(run, quickOpts(run))]) };
-  return { kind: 'deck', opts: deckOpts(run, n - 1).concat([pick(run, quickOpts(run))]) };
+  return { kind: 'deck', opts: [markOpt(run), ...deckOpts(run, n - 2), pick(run, quickOpts(run))] };
 }
 function reroll(run) {
   const c = lim.reroll(run);
@@ -479,7 +557,10 @@ function reroll(run) {
 }
 function takeRelic(run, id) {
   const c = RELICS[id];
+  const had = duos(run).length;
   run.relics.push(id); dirty(run);
+  if (duos(run).length > had) emit(run, 'duo', 1, duos(run).find(d => d.a === id || d.b === id).id);
+  if (RELICS[id].m.spot && run.spot == null) run.spot = ri(run, CELLS);
   for (const k in c.add || {}) run.deck[k] += c.add[k];
   if (c.now && c.now.coins) run.coins += c.now.coins;
   if (c.now && c.now.wall) run.hp += c.now.wall;
@@ -490,6 +571,8 @@ function choose(run, i) {
   const o = run.offer.opts[i]; let placed = null;
   if (o) {
     if (o.t === 'relic') takeRelic(run, o.id);
+    else if (o.t === 'omen') placed = takeOmen(run, o.id);
+    else if (o.t === 'mark') run.marks[o.k] = (run.marks[o.k] || 0) + o.n;
     else if (o.t === 'add') for (const k in o.add) run.deck[k] = (run.deck[k] || 0) + o.add[k];
     else if (o.t === 'cut') run.deck[o.cut] = Math.max(0, run.deck[o.cut] - 3);
     else if (o.t === 'swap') { const n = Math.min(3, run.deck[o.from]); run.deck[o.from] -= n; run.deck[o.to] += n; }
@@ -497,10 +580,11 @@ function choose(run, i) {
     else if (o.t === 'fix') run.hp = Math.min(lim.wall(run), run.hp + o.n);
     else if (o.t === 'hero') placed = arrive(run, o.f);
   }
-  const first = run.offer.kind === 'heirloom';
+  const kind = run.offer.kind;
   run.offer = null;
-  if (first) run.phase = 'prep';
-  else { run.door = null; if (run.wave > 3 && waveKind(run) === 'wave') run.doors = rollDoors(run); else openWave(run); }
+  if (kind === 'omen' && M(run, 'heirloom')) run.offer = { kind: 'heirloom', opts: relicOpts(run, 3) };
+  else if (kind === 'omen' || kind === 'heirloom') run.phase = 'prep';
+  else { run.door = null; if (run.wave > 3 && run.wave % 2 === 0 && waveKind(run) === 'wave') run.doors = rollDoors(run); else openWave(run); }
   return { o, placed };
 }
 
@@ -555,9 +639,16 @@ function effect(run, x) {
   for (const k of ['hex', 'nudge', 'cheap']) if (x[k]) run.next[k] = (run.next[k] || 0) + x[k];
   return got;
 }
+// About two normal waves in three have a twist, and never the same one twice in a row.
+function rollTwist(run) {
+  if (waveKind(run) !== 'wave' || run.wave < 2 || rnd(run) > (M(run, 'allTwist') ? 1 : .68)) return null;
+  const w = {}; for (const k in TWISTS) if (k !== run.twist && k !== run.lastTwist && !(run.wave < 4 && ['fog', 'giants', 'shields'].includes(k))) w[k] = TWISTS[k].w;
+  return run.lastTwist = weighted(run, w);
+}
 function openWave(run) {
   const nx = run.next; run.next = nx.cheap ? { cheap: nx.cheap } : {}; run.phase = 'prep';
-  run.spins = 0; run.firstLine = false; run.nudges = lim.nudges(run) + (nx.nudge || 0); run.curse = nx.hex || 0; run.rerolls = 0; run.cold = null;
+  run.spins = 0; run.firstLine = false; run.nudges = lim.nudges(run) + (nx.nudge || 0); run.prr = 0; run.curse = (nx.hex || 0) + M(run, 'hexEach'); run.rerolls = 0; run.cold = null; run.heat = 0; run.rush = 0; run.rushN = 0;
+  run.twist = rollTwist(run); if (M(run, 'spot')) run.spot = ri(run, CELLS);
   if (!run.order || run.order.done) newOrder(run);
   fillReels(run);
 }
@@ -594,16 +685,17 @@ function finish(run) {
   const D = DIFFS[run.diff], win = run.over.win, w = win ? run.wave : run.wave - 1;
   let s = w * 1.5 * D.gems * (1 + run.stage * .15) + run.stats.bossKills * 4 + run.stats.orders;
   if (win) s += 8 * D.gems;
+  s *= 1 + .12 * (run.depth || 0);
   if (run.daily) s *= 1.3;
   run.over.gems = Math.max(1, Math.round(s));
-  run.over.score = w * 100 * (run.diff + 1) + run.stats.kills * 5 + run.stats.lines * 10 + Math.max(0, run.hp) * 20 + run.stats.fused * 50 + run.stats.orders * 40 + (win ? 500 : 0);
+  run.over.score = w * 100 * (run.diff + 1 + (run.depth || 0) * .25) + run.stats.kills * 5 + run.stats.lines * 10 + Math.max(0, run.hp) * 20 + run.stats.fused * 50 + run.stats.orders * 40 + (win ? 500 : 0);
   run.over.waves = w;
   return run.over;
 }
 
 const wavePower = run => STAGES[run.stage].pow * (run.daily ? 1.1 : DIFFS[run.diff].hp);
 
-MM.core = { LINES, EVO, LV, GIFT, BENCH, CELLS, rnd, ri, pick, weighted, hash, emit, mods, M, dirty, lim, newRun, waves, waveKind, wins, spin, canSpin,
+MM.core = { LINES, lines, duos, blood, canNudge, rushUp, relicOpts, omenOpts, luckOf, givePower, outcome, rerollCost, rerollPower, EVO, LV, GIFT, BENCH, CELLS, rnd, ri, pick, weighted, hash, emit, mods, M, dirty, lim, newRun, waves, waveKind, wins, spin, canSpin,
   nudge, toggleHold, giftReady, giftChoices, takeGift, arrive, newUnit, fielded, sell, sellValue, move, combo, feed, feedValue, fuse, evolve, evoReady, evoOptions, need, bondOf, bonds,
   stats, power, choose, reroll, endWave, openWave, wavePower, takeRelic, makeOffer, isTank, isMelee, at, fillReels,
   xpNeed, charge, gainXp, hunterStats, shadeStats, skillOpts, takeSkill, takeShade, palCharge, enter, answer, canAnswer, rollDoors, units };

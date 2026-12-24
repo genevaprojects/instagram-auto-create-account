@@ -5,15 +5,15 @@ const { core: C, battle: B, FORMS, FAMS, RELICS, FAM } = MM;
 
 // Best tiles to hold: the pair (or single wild pair) most likely to finish a line.
 function goodHolds(run) {
-  const n = C.lim.holds(run); let best = [], bs = 0;
+  const n = C.lim.holds(run), LN = C.lines(run); let best = [], bs = 0;
   const free = [...Array(9).keys()].filter(i => !run.used.includes(i) && run.grid[i] !== 'curse');
   const tot = Object.values(run.deck).reduce((a, b) => a + b, 0), p = s => ((run.deck[s] || 0) + run.deck.wild) / tot;
-  const score = h => { let v = 0; for (const L of C.LINES) { const q = L.filter(c => h.includes(c)); if (q.length < 2) continue; const s = q.map(c => run.grid[c]).filter(x => x !== 'wild'); if (s.some(x => x !== s[0])) continue; v += q.length === 3 ? 0 : p(s[0] || 'archer') * (run.want === s[0] ? 1.6 : 1); } return v; };
+  const score = h => { let v = 0; for (const L of LN) { const q = L.filter(c => h.includes(c)); if (q.length < 2) continue; const s = q.map(c => run.grid[c]).filter(x => x !== 'wild'); if (s.some(x => x !== s[0])) continue; v += q.length === 3 ? 0 : p(s[0] || 'archer') * (run.want === s[0] ? 1.6 : 1); } return v; };
   const rec = (h, from) => { const v = score(h); if (v > bs + 1e-9) { bs = v; best = h; } if (h.length < n) for (let k = from; k < free.length; k++) rec([...h, free[k]], k + 1); };
   rec([], 0); return best;
 }
 function goodNudge(run) {
-  for (let c = 0; c < 3; c++) { const g = [...run.grid]; g[c + 6] = g[c + 3]; g[c + 3] = g[c]; g[c] = run.peek[c]; if (C.wins(g).filter(l => l.cells.some(x => x % 3 === c)).length) return c; }
+  for (let c = 0; c < 3; c++) { const g = [...run.grid]; g[c + 6] = g[c + 3]; g[c + 3] = g[c]; g[c] = run.peek[c]; if (C.wins(g, run).filter(l => l.cells.some(x => x % 3 === c)).length) return c; }
   return -1;
 }
 const slots = run => [...run.board.map((u, i) => u && { z: 'board', i, u }), ...run.bench.map((u, i) => u && { z: 'bench', i, u })].filter(Boolean);
@@ -59,7 +59,7 @@ function spins(run, skill, keep) {
 }
 function pickReward(run, skill) {
   const o = run.offer.opts; if (!skill) return C.ri(run, o.length);
-  const val = x => x.t === 'relic' ? RELICS[x.id].r * 2 + (RELICS[x.id].m.dmg || RELICS[x.id].m.hands || RELICS[x.id].m.holds ? 2 : 0) + C.rnd(run) : x.t === 'cut' || x.t === 'swap' ? 3.4 : x.t === 'add' ? (x.add.wild ? 4.2 : x.add.coin ? 1.5 : 1 + Math.max(...Object.keys(x.add).map(k => run.deck[k] / 4))) : x.t === 'fix' ? (run.hp < 10 ? 6 : .5) : x.t === 'hero' ? (FORMS[x.f].star > 1 ? 4.5 : 1.8) : 2;
+  const val = x => x.t === 'relic' ? RELICS[x.id].r * 2 + (RELICS[x.id].m.dmg || RELICS[x.id].m.hands || RELICS[x.id].m.holds ? 2 : 0) + C.rnd(run) : x.t === 'cut' || x.t === 'swap' ? 3.4 : x.t === 'add' ? (x.add.wild ? 4.2 : x.add.coin ? 1.5 : 1 + Math.max(...Object.keys(x.add).map(k => run.deck[k] / 4))) : x.t === 'mark' ? 3.6 : x.t === 'omen' ? C.rnd(run) : x.t === 'fix' ? (run.hp < 10 ? 6 : .5) : x.t === 'hero' ? (FORMS[x.f].star > 1 ? 4.5 : 1.8) : 2;
   return o.map((x, i) => [val(x), i]).sort((a, b) => b[0] - a[0])[0][1];
 }
 // Casual players take any door; careful ones weigh health, coins and strength.
@@ -79,7 +79,9 @@ function play(o, skill) {
     if (run.phase === 'reward') { C.choose(run, pickReward(run, skill)); continue; }
     spins(run, skill, skill && run.wave > 2 ? Math.min(100, run.wave * 12) : 0); tidy(run, skill);
     const b = B.start(run); let n = 0;
-    while (!b.done && n++ < 30 * 240) { if (run.ult >= 100 && (skill ? b.mons.length > 3 || b.mons.some(g => g.boss && g.y > 30) : n % 90 === 0)) B.overdrive(b); if (run.pw >= 100 && (skill ? b.mons.length > 2 : n % 90 === 0)) B.partner(b); B.step(b); b.fx.length = 0; }
+    while (!b.done && n++ < 30 * 240) { if (run.ult >= 100 && (skill ? b.mons.length > 3 || b.mons.some(g => g.boss && g.y > 30) : n % 90 === 0)) B.overdrive(b); if (run.pw >= 100 && (skill ? b.mons.length > 2 : n % 90 === 0)) B.partner(b); B.step(b); b.fx.length = 0;
+      // Rush spins are used at once by careful players and now and then by casual ones.
+      if (run.rushN && !b.done && n % (skill ? 20 : 110) === 0 && b.mons.length) { run.held = []; if (skill) for (const h of goodHolds(run)) C.toggleHold(run, h); const q = C.spin(run); if (q) { B.cast(b, q); tidy(run, skill); B.sync(b); } } }
     secs += b.t; run.ev.length = 0;
     C.endWave(run, b.done || { win: false });
     if (process.env.V) console.log(run.wave, run.hp, run.coins, b.t.toFixed(0), run.board.map(u => u ? u.f + (u.lv ? '+' + u.lv : '') : '-').join(' '));

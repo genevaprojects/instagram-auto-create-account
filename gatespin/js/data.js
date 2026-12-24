@@ -187,12 +187,131 @@ const RELICS = {
   throne:  { r: 3, name: 'Hollow Throne', desc: 'Command 2 more shades. They return twice as fast.', m: { shades: 2, s_back: 1 } },
   cursed:  { r: 3, name: 'Cursed Blade', desc: 'Heroes deal +60% damage. The barrier loses 5 health.', m: { dmg: .6, wall: -5 }, now: { wall: -5 } },
   debt:    { r: 3, name: 'Blood Contract', desc: 'Gain 160 coins now. No more interest.', m: { interest: -999 }, now: { coins: 160 } },
+  // These change how the game works instead of adding to a number. They join the pool one run at a time, in this order.
+  domino:  { r: 2, name: 'Domino Charm', desc: 'Monsters explode when they fall and hurt the ones around them.', m: { domino: .22 } },
+  rails:   { r: 2, name: 'Crooked Rails', desc: 'Two more lines can win: the V and the upside down V.', m: { rails: 1 } },
+  thunder: { r: 1, name: 'Thunder Lever', desc: 'Every spin in a fight strikes a monster with lightning.', m: { thunder: 1 } },
+  spot:    { r: 1, name: 'Stage Light', desc: 'Each wave one place on the field is lit. The hero on it deals double damage.', m: { spot: 1 } },
+  snow:    { r: 2, name: 'Snowball', desc: 'Every winning spin gives heroes +6% damage until the wave ends.', m: { snow: .06 } },
+  tilt:    { r: 2, name: 'Tilt Switch', desc: 'Out of nudges? Buy more for 4 coins each.', m: { tilt: 4 } },
+  fuse:    { r: 2, name: 'Spell Fuse', desc: 'Spells are 60% stronger.', m: { spell: .6 } },
+  bell:    { r: 1, name: 'Merge Bell', desc: 'Every merge counts as 2 kills for your next Rush spin.', m: { bell: 2 } },
+  hexed:   { r: 3, name: 'Cursed Crown', desc: 'Curses count as wild runes. Every wave starts with 1 curse.', m: { hexwild: 1, hexEach: 1 } },
+  breath:  { r: 2, name: 'Last Breath', desc: 'When a hero falls, every monster is struck.', m: { breath: 4 } },
+  quick:   { r: 2, name: 'Quick Lever', desc: 'Rush spins charge 35% faster.', m: { rush: .35 } },
+  tooth:   { r: 1, name: 'Gold Tooth', desc: 'Monsters you finish with Overdrive drop 4 coins each.', m: { tooth: 4 } },
+  corners: { r: 3, name: 'Four Corners', desc: 'Two more lines can win: the L on the left and the L on the right.', m: { corners: 1 } },
+  blood:   { r: 2, name: 'Blood Lever', desc: 'Out of coins? A spin costs 2 barrier health instead.', m: { blood: 1 } },
+  choir:   { r: 3, name: 'Echo Chamber', desc: 'Every spell is cast twice.', m: { choir: 1 } },
 };
+// Relics found by playing. A new hunter starts with the first three.
+const NEWR = ['domino', 'rails', 'thunder', 'spot', 'snow', 'tilt', 'fuse', 'bell', 'hexed', 'breath', 'quick', 'tooth', 'corners', 'blood', 'choir'];
+
+// Two relics that do something extra when you hold both.
+const DUOS = [
+  { id: 'wildfire', a: 'domino', b: 'oil', name: 'Wildfire', desc: 'Explosions also set monsters on fire.', m: { dominoBurn: 1 } },
+  { id: 'engine', a: 'thunder', b: 'core', name: 'Storm Engine', desc: 'Lightning strikes 3 monsters, not 1.', m: { thunder: 2 } },
+  { id: 'parade', a: 'lantern', b: 'throne', name: 'Night Parade', desc: 'Shades are 60% stronger.', m: { s_pow: .6 } },
+  { id: 'golden', a: 'greed', b: 'purse', name: 'Golden Age', desc: 'Interest can pay up to 20 more coins.', m: { interest: 20 } },
+  { id: 'steam', a: 'coal', b: 'icicle', name: 'Steam', desc: 'Heroes deal +25% damage.', m: { dmg: .25 } },
+  { id: 'encore', a: 'mirror', b: 'horn', name: 'Encore', desc: '20% more chance that a line summons a second hero.', m: { double: .2 } },
+  { id: 'phoenix', a: 'feather', b: 'breath', name: 'Ashes', desc: 'Last Breath strikes twice as hard.', m: { breath: 4 } },
+  { id: 'duelist', a: 'fang', b: 'whet', name: 'Executioner', desc: 'You finish monsters under 15% health.', m: { h_exec: .15 } },
+  { id: 'avalanche', a: 'snow', b: 'token', name: 'Downhill', desc: 'Every winning spin counts double for Snowball.', m: { snow: .06 } },
+  { id: 'wizard', a: 'fuse', b: 'quick', name: 'Full Moon', desc: 'Rush spins charge 25% faster and spells are 40% stronger.', m: { rush: .25, spell: .4 } },
+  { id: 'pilgrim', a: 'star', b: 'comet', name: 'Shooting Stars', desc: 'Heroes deal 4% more damage for each wild rune in your deck.', m: { wildDmg: .04 } },
+  { id: 'fortress', a: 'crest', b: 'frontline', name: 'Living Wall', desc: 'The front row has +40% health.', m: { frontHp: .4 } },
+];
+
+// Marks sit on single runes. They pay when the rune is part of a winning line.
+const MARKS = {
+  gild:   { name: 'Gilded', desc: 'pays 10 coins', icon: 'coin', col: '#ffc83d', n: 3 },
+  echo:   { name: 'Echo', desc: 'summons one more hero', icon: 'merge', col: '#7be8ff', n: 2 },
+  star:   { name: 'Starlit', desc: 'makes the hero arrive with 2 stars', icon: 'star', col: '#fff1a8', n: 2 },
+  spark:  { name: 'Charged', desc: 'fills a quarter of Overdrive, and strikes 2 monsters in a fight', icon: 'bolt', col: '#c79bff', n: 3 },
+  mend:   { name: 'Mending', desc: 'repairs 1 barrier health', icon: 'heart', col: '#ff8a9a', n: 3 },
+  clover: { name: 'Lucky', desc: 'makes your next spin free', icon: 'redo', col: '#8fe08a', n: 2 },
+  anchor: { name: 'Anchored', desc: 'stays on the reels until it wins', icon: 'lock', col: '#b4c2ff', n: 3, stay: 1 },
+};
+
+// Every merge rolls for luck. The chance grows a little each time nothing special happens.
+const LUCK = { great: .2, perfect: .09, wonder: .03, pity: .04 };
+// Powers are rolled at random: at 3 stars, on a fusion, at every second level and on a Wonder merge.
+const POWERS = {
+  storm:  { name: 'Stormtouched', desc: 'Hits can call lightning on another monster.', col: '#c79bff', m: { zap: .25 } },
+  blast:  { name: 'Explosive', desc: 'Hits also hurt everything close by.', col: '#ff9d4a', m: { splash: 48 } },
+  frozen: { name: 'Frostbound', desc: 'Hits slow monsters and sometimes freeze them.', col: '#7be0ff', m: { slow: .3, freeze: .1 } },
+  blaze:  { name: 'Blazing', desc: 'Hits set monsters on fire.', col: '#ff6a4a', m: { burn: .5 } },
+  titan:  { name: 'Colossal', desc: 'Grows in size. +70% health and +30% damage.', col: '#ffc83d', m: { hp: .7, dmg: .3 } },
+  vampire:{ name: 'Hungry', desc: 'Heals for 18% of the damage it deals.', col: '#ff5a7d', m: { leech: .18 } },
+  gale:   { name: 'Windborne', desc: 'Acts 40% faster.', col: '#8fe08a', m: { aspd: .4 } },
+  midas:  { name: 'Golden Touch', desc: 'Every second kill drops 2 more coins.', col: '#ffe27a', m: { midas: .5 } },
+  bastion:{ name: 'Bastion', desc: 'Starts each wave with a 50% shield and hits back.', col: '#6fa8ff', m: { shield: .5, thorns: .35 } },
+  reaper: { name: 'Reaper', desc: 'Finishes monsters under 14% health.', col: '#b4bde6', m: { execute: .14 } },
+  double: { name: 'Twinned', desc: 'Often strikes twice.', col: '#ff8ab8', m: { again: .4 } },
+  leader: { name: 'Inspiring', desc: 'Every hero acts 12% faster.', col: '#fff1a8', m: { aura: .12 } },
+};
+
+// Omens: one is picked before the first wave and bends the rules for the whole run.
+const OMENS = {
+  twins:  { name: 'Twins', desc: 'Every line summons 2 heroes. Field 1 fewer.', m: { double: 1, hands: -1 } },
+  lone:   { name: 'Lone Wolf', desc: 'You deal +150% damage. Field 1 fewer hero.', m: { h_dmg: 1.5, hands: -1 } },
+  school: { name: 'Three Schools', desc: 'Your deck keeps only its 3 biggest classes. Heroes deal 15% less damage.', m: { dmg: -.15 }, now: { school: 3 } },
+  glass:  { name: 'Glass Hearts', desc: 'Heroes deal +55% damage and have 35% less health.', m: { dmg: .55, hp: -.35 } },
+  storm:  { name: 'Storm Season', desc: 'Spells are twice as strong. Heroes deal 15% less damage.', m: { spell: 1, dmg: -.15 } },
+  vault:  { name: 'Open Vault', desc: 'Start with 130 more coins. No interest.', m: { interest: -999 }, now: { coins: 130 } },
+  loan:   { name: "The Old King's Loan", desc: 'Start with a legend. The barrier loses 7 health.', m: { wall: -7 }, now: { legend: 1 } },
+  cursed: { name: 'Cursed Luck', desc: 'Start with 3 more wild runes. Every wave starts with 1 curse.', m: { hexEach: 1 }, now: { wild: 3 } },
+  parade: { name: 'Night Shift', desc: 'Start with a Fallen Knight as a shade, and command 1 more. Heroes have 15% less health.', m: { shades: 1, hp: -.15 }, now: { shade: 'knight' } },
+  gilded: { name: 'Gold Fever', desc: 'Start with 6 gilded runes. Monsters have 12% more health.', m: { monHp: .12 }, now: { marks: { gild: 6 } } },
+  echoes: { name: 'Hall of Echoes', desc: 'Start with 3 echo runes and 2 starlit runes. The barrier loses 4 health.', m: { wall: -4 }, now: { marks: { echo: 3, star: 2 } } },
+  loose:  { name: 'Loose Lever', desc: '4 more nudges each wave. You cannot hold runes.', m: { nudges: 4, holds: -9 } },
+  hunter: { name: 'Early Find', desc: 'Start with a rare relic. Monsters have 15% more health.', m: { monHp: .15 }, now: { relic: 2 } },
+  rush:   { name: 'Rush Hour', desc: 'Rush spins charge 60% faster. Monsters are 20% faster too.', m: { rush: .6, monSlow: -.2 } },
+};
+
+// Twists: something different about a wave, shown before it starts.
+const TWISTS = {
+  swarm:    { name: 'Swarm', desc: 'Twice as many monsters, each about half as tough.', icon: 'skull', w: 3 },
+  giants:   { name: 'Giants', desc: 'Half as many monsters, each twice as tough.', icon: 'up', w: 2 },
+  stampede: { name: 'Stampede', desc: 'Monsters are 35% faster, with less health.', icon: 'bolt', w: 2 },
+  shields:  { name: 'Shielded', desc: 'Every monster has a shield. A spell breaks all of them.', icon: 'lock', w: 2 },
+  unstable: { name: 'Unstable', desc: 'Monsters explode when they fall and hurt the ones around them.', icon: 'flame', w: 2.5 },
+  gold:     { name: 'Golden Imp', desc: 'Catch it before it slips away. It drops 45 coins and a Rush spin.', icon: 'coin', w: 2.5 },
+  lucky:    { name: 'Lucky Hour', desc: 'Every line pays 12 coins this wave.', icon: 'gem', w: 2 },
+  fog:      { name: 'Fog', desc: 'Heroes see less far. Every kill counts double for Rush.', icon: 'help', w: 1.5 },
+};
+
+// What a winning line does during a fight, on top of summoning.
+const SPELLS = {
+  archer:  { name: 'Volley', desc: '9 arrows hit monsters at random.' },
+  guard:   { name: 'Shield Wall', desc: 'Shields every hero.' },
+  breaker: { name: 'Quake', desc: 'Hits every monster and throws it back.' },
+  pyro:    { name: 'Firestorm', desc: 'Sets every monster on fire.' },
+  cleric:  { name: 'Blessing', desc: 'Heals every hero, wakes a fallen one and repairs 1 barrier health.' },
+  frost:   { name: 'Deep Freeze', desc: 'Freezes every monster.' },
+  coin:    { name: 'Gold Rain', desc: 'Every monster on the field drops 2 coins.' },
+  legend:  { name: 'Starfall', desc: 'A heavy hit on everything.' },
+};
+
+// Depths: for hunters who find Raid easy. Each one keeps the rules of all the ones above it, and adds 10% monster health of its own.
+const DEPTHS = [
+  { desc: 'Monsters have 15% more health.', m: { monHp: .15 } },
+  { desc: 'Spins cost 1 more.', m: { spinDisc: -1 } },
+  { desc: 'The barrier loses 4 health.', m: { wall: -4 } },
+  { desc: 'Every wave starts with 1 curse.', m: { hexEach: 1 } },
+  { desc: 'Monsters are 10% faster.', m: { monSlow: -.1 } },
+  { desc: 'Elites and bosses have 40% more health.', m: { bigHp: .4 } },
+  { desc: 'Monsters hit 30% harder.', m: { monDmg: .3 } },
+  { desc: 'Every normal wave has a twist.', m: { allTwist: 1 } },
+  { desc: 'One fewer reward to choose from.', m: { choices: -1 } },
+  { desc: 'Monsters have another 50% more health.', m: { monHp: .5 } },
+];
 
 const MONS = {
   slime:   { name: 'Slime', hp: 34, atk: 6, spd: 26, c: 1, w: 10, from: 1, desc: 'Weak, but always in a crowd.' },
   goblin:  { name: 'Goblin', hp: 62, atk: 9, spd: 21, c: 1.7, w: 8, from: 1, desc: 'Slow and steady.' },
-  hound:   { name: 'Rift Hound', hp: 36, atk: 8, spd: 46, c: 1.5, w: 6, from: 2, desc: 'Fast. Stop it before it reaches the barrier.' },
+  hound:   { name: 'Rift Hound', hp: 36, atk: 8, spd: 46, c: 1.5, w: 6, from: 2, run: 1, desc: 'Runs straight past your heroes. Only a tank can stop it.' },
   bigslime:{ name: 'Mother Slime', hp: 84, atk: 8, spd: 19, c: 2.6, w: 5, from: 4, split: 2, desc: 'Breaks into two slimes.' },
   spider:  { name: 'Venom Spider', hp: 48, atk: 11, spd: 22, c: 2.1, w: 5, from: 3, rng: 130, desc: 'Spits from a distance.' },
   beetle:  { name: 'Iron Beetle', hp: 92, atk: 9, spd: 20, c: 2.7, w: 5, from: 5, armor: .4, desc: 'Takes 40% less damage until it is slowed, burned or stunned.' },
@@ -252,6 +371,7 @@ const ORDERS = [
   { id: 'bond', text: 'Reach 4 heroes in one bond', ev: 'bond4', n: 1, hard: 1 },
   { id: 'hunt', text: 'Defeat 12 monsters yourself', ev: 'mykill', n: 12 },
   { id: 'ult', text: 'Use Overdrive 2 times', ev: 'ult', n: 2 },
+  { id: 'cast', text: 'Cast 4 spells in fights', ev: 'cast', n: 4 },
 ];
 
 // Permanent stats, bought with crystals.
@@ -323,6 +443,15 @@ const ACH = [
   { id: 'talkall', name: 'Everybody on board', desc: 'Hear every talk of every partner', s: 60 },
   { id: 'endclose', name: 'The gate closes', desc: 'Close the last gate for good', s: 25 },
   { id: 'endname', name: 'A name', desc: 'Buy back one name', s: 25 },
+  { id: 'wonder', name: 'One in a million', desc: 'Get a Wonder merge', s: 10 },
+  { id: 'power3', name: 'Overloaded', desc: 'Give one hero 3 powers', s: 15 },
+  { id: 'cast1', name: 'Real magic', desc: 'Win a line during a fight', s: 3 },
+  { id: 'cast3', name: 'Everything at once', desc: 'Cast 3 spells with one spin', s: 10 },
+  { id: 'chain', name: 'Chain reaction', desc: 'Defeat 10 monsters in one chain', s: 10 },
+  { id: 'duo1', name: 'Perfect pair', desc: 'Hold two relics that work together', s: 8 },
+  { id: 'depth1', name: 'First step down', desc: 'Clear Depth 1', s: 15 },
+  { id: 'depth5', name: 'Pressure', desc: 'Clear Depth 5', s: 40 },
+  { id: 'depth10', name: 'The bottom', desc: 'Clear Depth 10', s: 100 },
   { id: 'allloads', name: 'Master of all', desc: 'Win with all 6 starting decks', s: 50 },
 ];
 
@@ -341,7 +470,8 @@ const DQ = [
   { text: 'Win 25 lines', ev: 'line', n: 25, s: 6 }, { text: 'Defeat 120 monsters', ev: 'kill', n: 120, s: 6 }, { text: 'Clear 10 waves', ev: 'wave', n: 10, s: 6 },
   { text: 'Defeat 40 monsters yourself', ev: 'mykill', n: 40, s: 8 }, { text: 'Use Overdrive 5 times', ev: 'ult', n: 5, s: 8 }, { text: 'Raise 2 shades', ev: 'shade', n: 2, s: 8 },
   { text: 'Merge 15 heroes', ev: 'feed', n: 15, s: 6 }, { text: 'Fuse 2 pairs of heroes', ev: 'fuse', n: 2, s: 10 }, { text: 'Gain 12 hunter levels', ev: 'level', n: 12, s: 8 },
+  { text: 'Cast 10 spells in fights', ev: 'cast', n: 10, s: 8 },
 ];
 
-Object.assign(MM, { DQ, FAMS, SYMS, RANKS, RANK_AT, RANK_COL, FAM, BOND, BOND_AT, FORMS, FUSE, LEGENDS, TRAITS, SKILLS, RELICS, MONS, STAGES, DIFFS, LOADS, ORDERS, UPS, ACH, DAILY });
+Object.assign(MM, { LUCK, POWERS, NEWR, DUOS, MARKS, OMENS, TWISTS, SPELLS, DEPTHS, DQ, FAMS, SYMS, RANKS, RANK_AT, RANK_COL, FAM, BOND, BOND_AT, FORMS, FUSE, LEGENDS, TRAITS, SKILLS, RELICS, MONS, STAGES, DIFFS, LOADS, ORDERS, UPS, ACH, DAILY });
 })();

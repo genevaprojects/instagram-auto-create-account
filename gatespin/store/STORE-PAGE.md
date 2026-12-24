@@ -7,7 +7,7 @@ Gatespin
 Spin a broken rune machine to summon heroes, fuse them, and take back a city one gate at a time.
 
 ## Steam short description (under 300 characters)
-A roguelike auto battler where a talking slot machine picks your army and you bend its luck. Hold runes, nudge reels, fuse 48 heroes, raise defeated monsters as shades and fight beside partners with stories of their own. Six gates, two endings, no two runs alike.
+A roguelike auto battler where a talking slot machine picks your army and you bend its luck. Merge heroes for random powers, spin mid-fight to cast spells, and raise fallen monsters as shades. Six gates, 61 relics, two endings.
 
 ## Full description
 **You are the lowest ranked hunter in Vesper City. Your weapon is a rune machine called Clunk. It has opinions.**
@@ -17,7 +17,16 @@ Eleven years ago the gates opened and people went missing behind them. The Guild
 **Bend your luck**
 Match three runes to summon a hero. Hold the runes you want, look at what comes next and pull a reel down one step. Empty spins charge a free summon, and winning three times in a row makes the next spin free.
 
-**Merge, fuse, break the game**
+**Every merge is a roll of the dice**
+Merge heroes to raise their stars. Any merge can turn out Great, Perfect or a Wonder, and strong heroes roll random powers: call lightning, strike twice, grow into a giant. Do not like the roll? Roll it again.
+
+**Spin in the middle of the fight**
+Kills charge free Rush spins. A line in a fight summons its hero and casts a spell on the whole field: a volley, a quake, a firestorm, a deep freeze. Three lines at once and the street goes quiet.
+
+**No two runs alike**
+Each run starts with an omen that bends the rules. Mark your runes with gold, echoes and stars. Find relics that add new winning lines, make monsters explode or turn curses into wilds, and pairs of relics that wake something up together. Most waves bring a twist of their own.
+
+**Fuse, and break the game**
 Six classes grow along two paths each. Fuse two 2 star heroes from different classes to make one of 15 new ones: a knight that fires siege bolts, a phoenix priest who heals with fire, an oracle who chills whole crowds.
 
 **Fight beside a partner**
@@ -31,7 +40,9 @@ Between waves, pick a quiet street, a hard fight for a relic, or a strange door 
 
 **What is in the game**
 - 6 gates, each with its own rule and boss, at 3 lengths, plus an endless mode
-- 48 heroes, 15 fusions, 46 relics, 16 skills
+- 48 heroes, 15 fusions, 61 relics with 12 hidden pairs, 16 skills
+- 12 random hero powers, 14 omens, 7 kinds of marked rune, 8 wave twists, 8 battle spells
+- 10 Depths for hunters who want it harder, and a new relic in the pool after each of your first runs
 - 7 partners and 14 story events
 - A full story in 6 chapters with 2 endings
 - A new daily gate every day, the same for every player

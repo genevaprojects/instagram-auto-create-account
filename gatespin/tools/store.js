@@ -11,10 +11,10 @@ const setup = () => {
   const S = MM.save.S, all = o => Object.fromEntries(Object.keys(o).map(k => [k, 1]));
   Object.assign(S, { gems: 640, rk: 4, seen: all(MM.FORMS), mons: all(MM.MONS), relics: all(MM.RELICS), scenes: all(MM.SCENES), pals: { wren: 24, bram: 8, tessa: 11, iggy: 4 }, talks: { wren: 1, bram: 1 }, ups: Object.fromEntries(MM.UPS.map(u => [u.id, 1])) });
   S.stats.runs = 9; S.ach = Object.fromEntries(MM.ACH.map(a => [a.id, 1])); for (let i = 0; i < 5; i++) for (let d = 0; d < 3 - (i > 1); d++) S.clears[i + '-' + d] = 1;
-  for (const k of ['gift', 'spin', 'hold', 'nudge', 'feed', 'fight', 'ult', 'fuse', 'move', 'pal']) S.tips[k] = 1; S.last.stage = 5;
+  for (const k of ['gift', 'spin', 'hold', 'nudge', 'feed', 'fight', 'ult', 'fuse', 'move', 'pal', 'rush', 'twist', 'marks']) S.tips[k] = 1; S.last.stage = 5;
   globalThis.fieldRun = (stage, wave, pal, team, shades, bench = []) => {
-    MM.app.begin({ stage, diff: 1, load: 0, pal, plv: 2, ups: {}, seed: 'store' }); const r = MM.app.run, C = MM.core; r.wave = wave; r.coins = 148; r.phase = 'prep'; r.dry = 2; r.table = Math.max(0, team.filter(Boolean).length - 4); r.hunter.lv = 7; r.stats.spins = 30; r.spins = 1; r.nudges = 3;
-    team.forEach((f, i) => { if (f) { const u = C.newUnit(r, f); u.lv = 3; r.board[i] = u; } }); bench.forEach((f, i) => { r.bench[i] = C.newUnit(r, f); }); r.shades = shades.map(k => ({ k, lv: 2 })); delete r.rs0; MM.app.refresh();
+    MM.app.begin({ stage, diff: 1, load: 0, pal, plv: 2, ups: {}, seed: 'store', omens: false }); const r = MM.app.run, C = MM.core; r.wave = wave; r.coins = 148; r.phase = 'prep'; r.dry = 2; r.table = Math.max(0, team.filter(Boolean).length - 4); r.hunter.lv = 7; r.stats.spins = 30; r.spins = 1; r.nudges = 3;
+    team.forEach((f, i) => { if (f) { const u = C.newUnit(r, f); u.lv = 3; u.pw = MM.FORMS[f].star > 2 ? [['storm', 'titan'], ['blaze'], ['leader', 'frozen'], ['double']][i % 4] : []; r.board[i] = u; } }); bench.forEach((f, i) => { r.bench[i] = C.newUnit(r, f); }); r.shades = shades.map(k => ({ k, lv: 2 })); r.marks = { gild: 5, echo: 4, star: 3, spark: 3 }; r.twist = null; C.fillReels ? C.fillReels(r) : 0; r._m = null; delete r.rs0; MM.app.refresh();
   };
 };
 const TEAM = ['guard_cleric', 'breakerA3', null, 'guardA3', 'archer_pyro', 'pyro_cleric', 'sunEmpress', 'frostA3'];
@@ -40,15 +40,19 @@ const compose = ([w, h, how]) => {
 const SHOTS = [
   ['1-battle', async p => { await p.evaluate(t => fieldRun(4, 12, 'wren', t, ['knight', 'hound', 'drummer']), TEAM); await start(p); await p.waitForTimeout(6500); await p.evaluate(() => { MM.app.run.pw = 100; document.querySelector('#pal').click(); }); await p.waitForTimeout(300); }],
   ['2-spin', async p => { await p.evaluate(t => { fieldRun(0, 5, 'bram', t, ['goblin'], ['archer', 'pyroA2']); globalThis.forceSpin('archer'); }, ['guardA2', null, null, null, 'archerA2', 'frostB2', null, null]); await p.click('#spin'); await p.waitForTimeout(1500); }],
-  ['3-doors', async p => { await p.evaluate(t => { fieldRun(2, 7, 'tessa', t, ['knight']); const r = MM.app.run; r.phase = 'reward'; r.offer = null; r.picks = 0; r.doors = ['hollow', 'gym', 'odd']; MM.ui.next(); }, TEAM); await p.waitForTimeout(500); }],
-  ['4-boss', async p => { await p.evaluate(t => { fieldRun(5, 15, 'linnea', t, ['knight', 'dragon', 'shaman']); MM.app.run.hunter.lv = 12; }, TEAM); await start(p); await p.waitForTimeout(7000); await p.evaluate(() => { MM.app.run.ult = 100; }); await p.waitForTimeout(300); }],
-  ['5-city', async p => { await p.click('[data-m=play]'); await p.waitForTimeout(500); }],
-  ['6-story', async p => { await p.evaluate(() => MM.ui.scene(MM.SCENES.g1_boss, () => {})); await p.waitForTimeout(200); await p.click('[data-a=next]'); await p.waitForTimeout(350); }],
-  ['7-crew', async p => { await p.click('[data-m=crew]'); await p.waitForTimeout(400); }],
-  ['8-fusion', async p => { await p.click('[data-m=book]'); await p.click('#sheet [data-v=fuse]'); await p.waitForTimeout(400); }],
+  ['3-merge', async p => {
+    await p.evaluate(() => { fieldRun(1, 6, 'iggy', ['guardA3', null, 'breakerA2', null, 'archerA2', 'pyroB3', null, 'frostA2'], ['goblin'], ['archer', 'archer']); const r = MM.app.run; r.board[4].xp = 3; r.twist = 'swarm'; MM.app.refresh(); });
+    const q = await p.evaluate(() => [['bench', 0], ['board', 4]].map(([z, i]) => MM.draw.toPage(...MM.draw.slotXY({ z, i })))); await p.mouse.move(...q[0]); await p.mouse.down(); await p.mouse.move(...q[1], { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(1250); }],
+  ['4-spell', async p => { await p.evaluate(t => fieldRun(3, 13, 'odile', t, ['knight', 'hound']), TEAM); await start(p); await p.waitForTimeout(6000); await p.evaluate(() => { const B = MM.app.B; MM.battle.cast(B, { lines: [{ sym: 'pyro' }, { sym: 'breaker' }], sparks: 3 }); MM.app.run.rushN = 2; MM.app.refresh(); }); await p.waitForTimeout(230); }],
+  ['5-doors', async p => { await p.evaluate(t => { fieldRun(2, 7, 'tessa', t, ['knight']); const r = MM.app.run; r.phase = 'reward'; r.offer = null; r.picks = 0; r.doors = ['hollow', 'gym', 'odd']; MM.ui.next(); }, TEAM); await p.waitForTimeout(500); }],
+  ['6-boss', async p => { await p.evaluate(t => { fieldRun(5, 15, 'linnea', t, ['knight', 'dragon', 'shaman']); MM.app.run.hunter.lv = 12; }, TEAM); await start(p); await p.waitForTimeout(7000); await p.evaluate(() => { MM.app.run.ult = 100; }); await p.waitForTimeout(300); }],
+  ['7-city', async p => { await p.click('[data-m=play]'); await p.waitForTimeout(500); }],
+  ['8-story', async p => { await p.evaluate(() => MM.ui.scene(MM.SCENES.g1_boss, () => {})); await p.waitForTimeout(200); await p.click('[data-a=next]'); await p.waitForTimeout(350); }],
+  ['9-crew', async p => { await p.click('[data-m=crew]'); await p.waitForTimeout(400); }],
+  ['10-fusion', async p => { await p.click('[data-m=book]'); await p.click('#sheet [data-v=fuse]'); await p.waitForTimeout(400); }],
 ];
 // Loads the reels with one rune, so a picture of a winning spin does not need luck.
-const force = () => { globalThis.forceSpin = k => { const r = MM.app.run; for (const x in r.deck) r.deck[x] = 1; r.deck[k] = 9; r.gratis = true; MM.app.refresh(); }; };
+const force = () => { globalThis.forceSpin = k => { const r = MM.app.run; for (const x in r.deck) r.deck[x] = 1; r.deck[k] = 14; r.gratis = true; MM.app.refresh(); }; };
 
 (async () => {
   const [what, n] = process.argv.slice(2); await new Promise(r => server.listen(0, r)); const url = `http://localhost:${server.address().port}/`, b = await chromium.launch();

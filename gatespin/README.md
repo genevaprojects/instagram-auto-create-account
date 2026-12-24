@@ -16,7 +16,7 @@ Then open http://localhost:8000.
 
 | File | Job |
 | --- | --- |
-| `js/data.js` | All content and numbers: heroes, monsters, skills, relics, gates, stats, quests, awards |
+| `js/data.js` | All content and numbers: heroes, monsters, skills, relics, gates, stats, quests, awards, omens, marks, twists, powers, spells, depths |
 | `js/world.js` | Vesper City: partners, story scenes, talks, places, doors, events, lore |
 | `js/core.js` | Rules: reels, merging, fusing, your hunter, shades, rewards. No page code |
 | `js/battle.js` | The real time fight. No page code |

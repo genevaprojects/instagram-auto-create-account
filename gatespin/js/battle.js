@@ -3,18 +3,22 @@
 // step() advances the rules; the page reads units, mons, shots and fx to draw them.
 (() => {
 const MM = globalThis.MM;
-const { FORMS, FAM, MONS, STAGES, DIFFS } = MM, C = MM.core;
+const { FORMS, FAM, MONS, STAGES, DIFFS, SPELLS } = MM, C = MM.core;
 const W = 400, ROW = [206, 270], WALL = 304, DT = 1 / 30;
 const colX = c => 50 + 100 * (c % 4), rowY = c => ROW[c < 4 ? 0 : 1];
 const lane = x => Math.max(0, Math.min(3, Math.floor(x / 100)));
 
-function growth(w) { return (1 + (w - 1) * .2) * Math.pow(1.195, w - 1) * (w > 20 ? Math.pow(1.07, w - 20) : 1); }
+// Tuned with tools/bots.js so that most waves threaten the barrier without ending the run.
+const HPK = 1.5, DMGK = 1, G0 = 1.21, BUMP = .8, SPD = 1.4, RUN = 1.2; // toughness, damage, growth per wave, extra early on, walking speed, runners
+// Heroes leap ahead when their first stars arrive, so waves 4 to 10 are a little tougher than the curve alone.
+const bump = w => 1 + BUMP * Math.exp(-((w - 7) ** 2) / 10);
+function growth(w) { return bump(w) * (1 + (w - 1) * .2) * Math.pow(G0, w - 1) * (w > 20 ? Math.pow(1.07, w - 20) : 1); }
 
 function plan(run, B) {
   const w = run.wave, kind = C.waveKind(run), S = STAGES[run.stage];
   const list = [];
-  let budget = (3.6 + w * 1.12) * (kind === 'elite' ? 1.12 : kind === 'boss' ? .55 : 1) * (run.door === 'hollow' ? 1.25 : 1);
-  budget = Math.min(budget, run.door === 'hollow' ? 40 : 34);
+  let budget = (6 + w * 2.2) * ({ swarm: 1.8, giants: .5 }[run.twist] || 1) * (kind === 'elite' ? 1.12 : kind === 'boss' ? .55 : 1) * (run.door === 'hollow' ? 1.25 : 1);
+  budget = Math.min(budget, run.twist === 'swarm' ? 74 : run.door === 'hollow' ? 52 : 45);
   const tbl = {};
   for (const k in MONS) { const g = MONS[k]; if (!g.boss && w + run.stage >= g.from) tbl[k] = g.w * (S.like.includes(k) ? 2 : 1); }
   // Each wave leans on one mon, so waves feel different from each other.
@@ -26,9 +30,10 @@ function plan(run, B) {
     budget -= c; list.push({ k });
     if (k === 'slime' && C.rnd(B) < .5) list.push({ k });
   }
+  if (run.twist === 'gold') list.splice(Math.floor(list.length / 2), 0, { k: 'thief', gold: 1 });
   if (run.door === 'imps') for (let i = 0; i < 3; i++) list.splice(1 + i * 2, 0, { k: 'thief' });
   if (kind === 'elite') { const pool = Object.keys(tbl).filter(k => MONS[k].c > 1.4 && !MONS[k].thief); for (let i = 0; i < 1 + Math.floor(w / 10); i++) list.splice(2 + i * 3, 0, { k: C.pick(B, pool), elite: 1 }); }
-  const span = 9 + Math.min(9, w * .5);
+  const span = (9 + Math.min(9, w * .5)) * (run.twist === 'swarm' ? 1.15 : 1);
   list.forEach((e, i) => { e.t = 0.4 + span * (i / Math.max(1, list.length)) + C.rnd(B) * .7; });
   if (kind === 'boss') { const b = run.endless ? STAGES[(run.stage + Math.floor(w / 10) - 1) % STAGES.length].boss : w === C.waves(run) || run.daily ? S.boss : STAGES[(run.stage + 1) % STAGES.length].boss; list.push({ k: b, t: 2 }); }
   return list.sort((a, b) => a.t - b.t);
@@ -46,10 +51,10 @@ function preview(run) {
 function start(run) {
   if (run.rs0 == null) run.rs0 = run.rs;
   run.phase = 'battle';
-  const B = { run, rs: seedFor(run), t: 0, units: [], mons: [], shots: [], fx: [], id: 1, lost: 0, ko: 0, kills: 0, done: null, hz: 0, zone: null, pops: 0, slowAll: 0 };
+  const B = { run, rs: seedFor(run), t: 0, units: [], mons: [], shots: [], fx: [], id: 1, lost: 0, ko: 0, kills: 0, done: null, combo: 0, comboT: -9, chain: 0, hz: 0, zone: null, pops: 0, slowAll: 0 };
   B.queue = plan(run, B); B.total = B.queue.length;
-  B.hpK = growth(run.wave) * C.wavePower(run) * (1 + C.M(run, 'monHp'));
-  B.dmgK = (1 + (run.wave - 1) * .12) * Math.pow(1.075, run.wave - 1) * STAGES[run.stage].pow * (run.daily ? 1.1 : DIFFS[run.diff].dmg);
+  B.hpK = growth(run.wave) * C.wavePower(run) * (1 + C.M(run, 'monHp')) * HPK * ({ swarm: .52, giants: 1.9, stampede: .85 }[run.twist] || 1);
+  B.dmgK = (1 + (run.wave - 1) * .12) * Math.pow(1.075, run.wave - 1) * STAGES[run.stage].pow * (run.daily ? 1.1 : DIFFS[run.diff].dmg) * DMGK * (1 + C.M(run, 'monDmg')) * ({ swarm: .6, giants: 1.5 }[run.twist] || 1);
   B.hz = 6;
   sync(B, true);
   let sh = 0; for (const u of B.units) sh = Math.max(sh, u.s.shieldAll);
@@ -83,10 +88,12 @@ const foes = B => B.mons.filter(g => g.hp > 0);
 
 function spawn(B, k, o = {}) {
   const G = MONS[k], el = o.elite ? 1 : 0;
-  const hp = G.hp * B.hpK * (el ? 3.4 : 1) * (G.boss ? 1.05 : 1);
-  const g = { id: B.id++, k, x: o.x ?? 26 + C.rnd(B) * 348, y: o.y ?? -14, hp, max: hp, atk: G.atk * B.dmgK * (el ? 1.5 : 1), spd: G.spd * (1 - C.M(B.run, 'monSlow')) * (el ? .85 : 1),
+  const hp = G.hp * B.hpK * (el ? 3.4 : 1) * (G.boss ? 1.05 / HPK : 1) * (el || G.boss ? 1 + C.M(B.run, 'bigHp') : 1) * (o.gold ? 2.4 : 1);
+  const g = { id: B.id++, k, x: o.x ?? 26 + C.rnd(B) * 348, y: o.y ?? -14, hp, max: hp, atk: G.atk * B.dmgK * (el ? 1.5 : 1), spd: G.spd * SPD * (G.run ? RUN : 1) * (1 - C.M(B.run, 'monSlow')) * (el ? .85 : 1) * (B.run.twist === 'stampede' ? 1.35 : 1) * (o.gold ? .8 : 1),
     elite: el, boss: G.boss ? 1 : 0, fly: G.fly, cd: .6, slow: 0, slowT: 0, frz: 0, burn: 0, burnT: 0, vul: 0, vulT: 0, shield: 0, hurt: 0, act: 0, ab: 4, born: B.t, r: G.boss ? 34 : el || G.big ? 24 : 16, tx: null };
-  if (G.boss) g.x = 200;
+  if (G.boss) g.x = 200; if (o.gold) g.gold = 1;
+  if (B.run.twist === 'giants' && !G.boss) { g.big = 1; g.r *= 1.25; }
+  if (B.run.twist === 'shields' && !o.y) g.shield = g.max * .45;
   B.mons.push(g);
   if (G.boss) B.fx.push({ t: 'boss', k });
   return g;
@@ -109,21 +116,30 @@ function hurtMon(B, g, dmg, u, o = {}) {
   if (u) { B.run.stats.dmg[u.f] = (B.run.stats.dmg[u.f] || 0) + real; if (u.s.leech && !u.dead) u.hp = Math.min(u.max, u.hp + real * u.s.leech); }
   if (!o.dot || o.show) B.fx.push({ t: 'num', x: g.x, y: g.y - g.r, n: d, crit: o.crit, dot: o.dot });
   if (u && u.s.execute && g.hp > 0 && !g.boss && g.hp < g.max * u.s.execute) { g.hp = 0; B.fx.push({ t: 'exec', x: g.x, y: g.y }); }
-  if (g.hp <= 0) die(B, g, u);
+  if (u && !o.dot && g.hp > 0 && u.s.again && C.rnd(B) < u.s.again) { B.fx.push({ t: 'twice', x: g.x, y: g.y }); return real + hurtMon(B, g, dmg * .8, { ...u, s: { ...u.s, again: 0, zap: 0 } }); }
+  if (u && !o.dot && u.s.zap && C.rnd(B) < u.s.zap) { const l = foes(B).filter(t => t !== g && t.y > -6); if (l.length) { const t = C.pick(B, l); B.fx.push({ t: 'arc', x: g.x, y: g.y, x2: t.x, y2: t.y }); hurtMon(B, t, u.s.atk * 1.4, u, { dot: 1, show: 1 }); } }
+  if (g.hp <= 0) die(B, g, u, o);
   return real;
 }
-function die(B, g, u) {
+function die(B, g, u, o = {}) {
   const run = B.run, G = MONS[g.k];
   if (B.zone && B.zone.k === 'moon' && !g.rose && !g.boss && lane(g.x) === B.zone.lane) { g.rose = 1; g.hp = g.max * .35; g.y = Math.max(-10, g.y - 30); B.fx.push({ t: 'rise', x: g.x, y: g.y }); return; }
-  g.hp = 0; B.kills++; run.stats.kills++; C.emit(run, 'kill'); if (u && u.f === 'you') C.emit(run, 'mykill');
+  if (g.dead) return; g.dead = 1;
+  g.hp = 0; B.kills++; C.rushUp(run, run.twist === 'fog' ? 2 : 1); if (B.t - B.comboT > .8) B.combo = 0; B.comboT = B.t; if (++B.combo % 5 === 0) { B.fx.push({ t: 'combo', x: g.x, y: g.y, n: B.combo }); if (B.combo >= 10) C.emit(run, 'chain'); }
+  run.stats.kills++; C.emit(run, 'kill'); if (u && u.f === 'you') C.emit(run, 'mykill');
   const lv = run.hunter.lv; C.gainXp(run, g.boss ? 8 : g.elite ? 3 : 1); C.charge(run, g.boss ? 20 : 2.5); C.palCharge(run, g.boss ? 15 : 1.2); if (run.hunter.lv > lv) B.fx.push({ t: 'level', x: B.me.x, y: B.me.y, n: run.hunter.lv });
   if ((g.boss || g.elite) && !run.fallen.includes(g.k)) run.fallen.unshift(g.k); else if (!run.fallen.includes(g.k) && !G.thief && g.k === B.star) run.fallen.push(g.k);
   B.pops++;
   let coin = g.boss ? 30 : g.elite ? 10 : B.pops % 3 === 0 ? 1 : 0;
   if (u && u.s.coin && C.rnd(B) < u.s.coin) coin++;
+  if (u && u.s.midas && C.rnd(B) < u.s.midas) coin += 2;
+  if (o.ult && C.M(run, 'tooth')) coin += C.M(run, 'tooth');
+  if (g.gold) { coin += 45; C.rushUp(run, C.lim.rush(run)); B.fx.push({ t: 'golden', x: g.x, y: g.y }); }
   if (g.stole) coin += g.stole;
   if (coin) { run.coins += coin; B.fx.push({ t: 'coin', x: g.x, y: g.y, n: coin }); }
   B.fx.push({ t: 'die', x: g.x, y: g.y, k: g.k, r: g.r });
+  const boom = C.M(run, 'domino') + (run.twist === 'unstable' ? .25 : 0);
+  if (boom) { B.fx.push({ t: 'boom', x: g.x, y: g.y, r: 58, fam: 'pyro' }); for (const t of foes(B)) if (t !== g && Math.hypot(t.x - g.x, t.y - g.y) < 66 + t.r * .4) { if (C.M(run, 'dominoBurn')) { t.burn = Math.max(t.burnT > 0 ? t.burn : 0, g.max * .06); t.burnT = 3; } hurtMon(B, t, g.max * boom, null, { dot: 1, show: 1 }); } }
   if (G.split) for (let i = 0; i < G.split; i++) spawn(B, 'slime', { x: g.x + (i ? 16 : -16), y: g.y });
 }
 function hurtUnit(B, u, dmg, g) {
@@ -135,6 +151,7 @@ function hurtUnit(B, u, dmg, g) {
   if (u.hp <= 0) {
     if (u.rev) { u.rev = false; u.hp = u.max * .4; B.fx.push({ t: 'rev', x: u.x, y: u.y }); return; }
     if (u.shade) { u.hp = 0; u.dead = true; u.back = u.s.back; B.fx.push({ t: 'unshade', x: u.x, y: u.y }); return; }
+    if (C.M(B.run, 'breath') && !u.dead) { u.dead = true; const k = C.hunterStats(B.run).atk * C.M(B.run, 'breath'); B.fx.push({ t: 'breath', x: u.x, y: u.y }); for (const t of foes(B)) hurtMon(B, t, k, null, { dot: 1, show: 1 }); }
     u.hp = 0; u.dead = true; B.ko++; B.fx.push({ t: 'ko', x: u.x, y: u.y, f: u.f });
   }
 }
@@ -188,7 +205,7 @@ function actUnit(B, u, us) {
 
 // Your hunter dashes to whichever monster is closest to the barrier. Monsters cannot catch you.
 function actMe(B) {
-  const m = B.me, st = C.hunterStats(B.run), s = m.s = { ...st, leech: 0, shatter: 0, coin: 0, stun: 0, freeze: 0, vuln: 0, knock: 0, pierce: 0, chain: 0 };
+  const m = B.me, st = C.hunterStats(B.run), s = m.s = { ...st, leech: 0, shatter: 0, coin: 0, zap: 0, again: 0, midas: 0, stun: 0, freeze: 0, vuln: 0, knock: 0, pierce: 0, chain: 0 };
   if (m.act > 0) m.act -= DT; m.cd -= DT * s.spd * (B.slowAll > 0 ? .7 : 1);
   const g = foes(B).filter(g => g.y > 24).sort((a, b) => b.y - a.y)[0], tx = g ? g.x + (m.x < g.x ? -1 : 1) * (g.r + 9) : 200, ty = g ? g.y + 5 : 290;
   const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy), v = (g ? 620 : 260) * DT;
@@ -202,12 +219,12 @@ function overdrive(B) {
   if (!B.me.s) actMe(B);
   run.ult = 0; C.emit(run, 'ult'); B.fx.push({ t: 'ult', x: B.me.x, y: B.me.y, at: foes(B).map(g => [g.x, g.y]) });
   const s = B.me.s, k = s.atk * s.ultMul;
-  for (const g of foes(B)) { hurtMon(B, g, k * (g.boss ? 1.6 : 1), B.me); if (g.hp > 0) { status(B, g, s); g.frz = Math.max(g.frz, g.boss ? .5 : 1.2); } }
+  for (const g of foes(B)) { hurtMon(B, g, k * (g.boss ? 1.6 : 1), B.me, { ult: 1 }); if (g.hp > 0) { status(B, g, s); g.frz = Math.max(g.frz, g.boss ? .5 : 1.2); } }
   if (s.ultHeal) for (const u of alive(B)) { u.hp = Math.min(u.max, u.hp + u.max * s.ultHeal); B.fx.push({ t: 'heal', x: u.x, y: u.y - 20, n: u.max * s.ultHeal, x0: B.me.x, y0: B.me.y }); }
   return true;
 }
 // Your partner's power. Strength follows your hunter's level, so it never goes stale.
-const strike = (B, atk) => ({ f: 'pal', s: { atk, crit: .1, critDmg: 2, boss: 0, leech: 0, shatter: 0, execute: 0, coin: 0 } });
+const strike = (B, atk) => ({ f: 'pal', s: { atk, crit: .1, critDmg: 2, boss: 0, leech: 0, shatter: 0, execute: 0, coin: 0, zap: 0, again: 0, midas: 0 } });
 function partner(B) {
   const run = B.run, k = run.pal; if (B.done || !k || run.pw < 100 || !foes(B).length) return false;
   const a = C.hunterStats(run).atk, who = strike(B, a), on = foes(B).filter(g => g.y > -6), at = []; if (!on.length) return false;
@@ -222,9 +239,31 @@ function partner(B) {
   B.fx.push({ t: 'pal', k, at });
   return true;
 }
+// Lines won during a fight cast a spell each. Several lines at once make every one of them stronger.
+function cast(B, res) {
+  const run = B.run; if (B.done) return 0;
+  const a = C.hunterStats(run).atk, n = res.lines.length, k = (1 + .35 * Math.max(0, n - 1)) * (1 + C.M(run, 'spell')), th = C.M(run, 'thunder');
+  const bolts = (res.col == null ? th : 0) + (res.sparks || 0);
+  for (let i = 0; i < bolts; i++) { const l = foes(B).filter(g => g.y > -6); if (!l.length) break; const g = C.pick(B, l); B.fx.push({ t: 'bolt', x: g.x, y: g.y }); hurtMon(B, g, a * 3 * (1 + C.M(run, 'spell')), strike(B, a)); }
+  for (let q = 0; q < (C.M(run, 'choir') ? 2 : 1); q++) for (const l of res.lines) spell(B, l.sym, a * k, k);
+  return n;
+}
+function spell(B, id, a, k) {
+  const run = B.run, on = foes(B).filter(g => g.y > -6), who = strike(B, a), at = [];
+  for (const g of on) g.shield = g.boss ? g.shield : 0;
+  if (id === 'archer') for (let i = 0; i < 9; i++) { const l = foes(B).filter(g => g.y > -6); if (!l.length) break; const g = C.pick(B, l); at.push([g.x, g.y]); hurtMon(B, g, a * 1.5, who); }
+  if (id === 'guard') for (const u of alive(B)) { u.shield = Math.max(u.shield, u.max * Math.min(.8, .3 * k)); at.push([u.x, u.y]); }
+  if (id === 'breaker') for (const g of on) { at.push([g.x, g.y]); hurtMon(B, g, a * 1.8, who); if (g.hp > 0) g.y = Math.max(-10, g.y - (g.boss ? 18 : 55)); }
+  if (id === 'pyro') for (const g of on) { g.burn = Math.max(g.burnT > 0 ? g.burn : 0, a * .95); g.burnT = 4; at.push([g.x, g.y]); }
+  if (id === 'cleric') { const d = B.units.find(u => u.dead); if (d) { d.dead = false; d.hp = d.max * .45; d.stun = 0; } for (const u of alive(B)) { u.hp = Math.min(u.max, u.hp + u.max * Math.min(.9, .3 * k)); at.push([u.x, u.y]); } run.hp = Math.min(C.lim.wall(run), run.hp + 1); }
+  if (id === 'frost') for (const g of on) { hurtMon(B, g, a * .7, who); if (g.hp > 0) g.frz = Math.max(g.frz, (g.boss ? .6 : 1.7) * Math.min(1.8, k)); at.push([g.x, g.y]); }
+  if (id === 'coin') { run.coins += on.length * 2; for (const g of on) { at.push([g.x, g.y]); B.fx.push({ t: 'coin', x: g.x, y: g.y, n: 2 }); } }
+  if (id === 'legend') for (const g of on) { at.push([g.x, g.y]); hurtMon(B, g, a * 6, who); if (g.hp > 0) g.frz = Math.max(g.frz, .8); }
+  B.fx.push({ t: 'spell', k: id, at });
+}
 function actShade(B, u) {
   if (u.act > 0) u.act -= DT; if (u.hurt > 0) u.hurt -= DT;
-  if (u.dead) { u.back -= DT; if (u.back <= 0) { const q = C.shadeStats(B.run, u.d, B.hpK, B.dmgK); u.s = { ...q, taunt: .6, armor: 0, thorns: 0, crit: .05, critDmg: 1.8, boss: 0 }; u.max = u.hp = q.maxHp; u.dead = false; u.x = u.hx; u.y = WALL - 8; B.fx.push({ t: 'shade', x: u.x, y: u.y }); } return; }
+  if (u.dead) { u.back -= DT; if (u.back <= 0) { const q = C.shadeStats(B.run, u.d, B.hpK, B.dmgK); u.s = { ...q, taunt: .6, armor: 0, thorns: 0, crit: .05, critDmg: 1.8, boss: 0, coin: 0 }; u.max = u.hp = q.maxHp; u.dead = false; u.x = u.hx; u.y = WALL - 8; B.fx.push({ t: 'shade', x: u.x, y: u.y }); } return; }
   const g = foes(B).filter(g => g.y > 40).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0];
   u.cd -= DT;
   const tx = g ? g.x : u.hx, ty = g ? Math.min(g.y + 22, WALL - 8) : 160, d = Math.hypot(tx - u.x, ty - u.y), v = 62 * DT, near = g && Math.hypot(g.x - u.x, g.y - u.y) < 34 + g.r * .6;
@@ -308,7 +347,7 @@ function step(B) {
     // Who is in the way? Tanks also pull mons from the lanes next to them.
     let tgt = null;
     if (!G.thief) {
-      const here = wall.filter(u => !u.dead && !(g.fly && u.cell < 4));
+      const here = wall.filter(u => !u.dead && !(g.fly && u.cell < 4) && !(G.run && !g.boss && !(u.s.taunt > .7)));
       const reach = G.rng ? G.rng * (g.elite ? 1.1 : 1) : 40 + g.r * .5;
       let best = 1e9;
       for (const u of here) {
@@ -338,6 +377,7 @@ function step(B) {
     g.y += sp * DT;
     if (g.y >= WALL) {
       const d = g.boss ? 9 : (G.dmg || 1) + (g.elite ? 2 : 0);
+      if (g.gold) { B.fx.push({ t: 'escape', x: g.x, y: g.y }); g.hp = 0; g.gone = 1; continue; }
       if (G.thief) { const n = Math.min(run.coins, G.thief + (g.elite ? 10 : 0)); run.coins -= n; run.stats.stolen += n; B.fx.push({ t: 'steal', x: g.x, y: g.y, n }); g.hp = 0; g.gone = 1; continue; }
       run.hp -= d; B.lost += d; B.fx.push({ t: 'leak', x: g.x, y: g.y, n: d });
       if (g.boss) g.y = -14; else { g.hp = 0; g.gone = 1; }
@@ -349,5 +389,5 @@ function step(B) {
   return B;
 }
 
-MM.battle = { overdrive, partner, W, ROW, WALL, DT, colX, rowY, lane, start, step, sync, preview, growth };
+MM.battle = { cast, overdrive, partner, W, ROW, WALL, DT, colX, rowY, lane, start, step, sync, preview, growth };
 })();
