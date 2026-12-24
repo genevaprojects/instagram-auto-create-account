@@ -120,3 +120,9 @@ test('every partner is complete', () => {
   assert.deepEqual(Object.keys(PALS), ['wren', 'bram', 'tessa', 'iggy', 'odile', 'linnea', 'aurel']);
   for (const k in PALS) for (const f of ['name', 'short', 'job', 'fam', 'bio', 'pas', 'win', 'lose', 'pow', 'desc', 'col']) assert.equal(typeof PALS[k][f], 'string', k + ' ' + f);
 });
+
+test('every painted character has its picture', () => {
+  const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
+  const names = fs.readFileSync(path.join(root, 'js/art.js'), 'utf8').match(/const PAINTED = \[([^\]]+)\]/)[1].match(/\w+/g);
+  for (const n of names) assert.ok(fs.statSync(path.join(root, 'art', n + '.webp')).size > 5000, n);
+});

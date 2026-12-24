@@ -331,7 +331,7 @@ new ResizeObserver(fit).observe(document.documentElement); new ResizeObserver(()
 document.addEventListener('visibilitychange', () => { if (document.hidden) { SV.persist(); SV.store(); } });
 
 SV.load(); app.settings(); home(); requestAnimationFrame(loop);
-document.fonts?.ready.then(() => { if (view === 'home') poster(); });
+for (const p of [document.fonts?.ready, A.load()]) p?.then(() => { if (view === 'home') poster(); });
 // A newer copy from another device replaces this one only while the player is on the home screen.
 SV.connect(() => { if (view === 'home' && !U.isOpen()) home(); });
 })();

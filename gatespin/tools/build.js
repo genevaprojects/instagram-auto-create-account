@@ -3,12 +3,13 @@
 const fs = require('fs'), path = require('path'), { execFileSync: run } = require('child_process');
 const root = path.join(__dirname, '..'), dist = path.join(root, 'dist'), at = (...p) => path.join(root, ...p), VERSION = require('../desktop/package.json').version;
 
+const PICS = Object.fromEntries(fs.readdirSync(at('art')).map(f => [f.replace('.webp', ''), 'data:image/webp;base64,' + fs.readFileSync(at('art', f), 'base64')]));
 // The whole game in one file, so it opens with a double click and never touches the internet.
 function page(flags) {
   let h = fs.readFileSync(at('index.html'), 'utf8');
   h = h.replace(/<link rel="stylesheet" href="(css\/[^"]+)">/g, (_, f) => `<style>${fs.readFileSync(at(f), 'utf8')}</style>`)
     .replace(/<meta name="claude:search"[^>]*>\n|<link rel="artifact-thumbnail"[^>]*>\n/g, '')
-    .replace('<script src="js/data.js">', `<script>globalThis.MM = ${JSON.stringify(flags)};</script>\n<script src="js/data.js">`)
+    .replace('<script src="js/data.js">', `<script>globalThis.MM = ${JSON.stringify({ ...flags, PICS })};</script>\n<script src="js/data.js">`)
     .replace(/<script src="(js\/[^"]+)"><\/script>/g, (_, f) => `<script>${fs.readFileSync(at(f), 'utf8').replace(/<\/script/gi, '<\\/script')}</script>`);
   if (/(src|href)="(?!data:)/.test(h.replace(/<(style|script)[\s\S]*?<\/\1>/g, ''))) throw Error('The page still loads something from outside');
   return h;
