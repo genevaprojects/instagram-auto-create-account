@@ -5,7 +5,7 @@ module.exports = async (b, url, n, { setup, force, TEAM, out, compose }) => {
   const p = await b.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5 }); p.on('pageerror', e => console.log('clip', n, e.message));
   await p.clock.install({ time: 0 });
   await p.addInitScript(() => { globalThis.AudioContext = function () { const off = new OfflineAudioContext(1, 44100 * 20, 44100), t0 = performance.now(); globalThis.__off = off; globalThis.__t0 = t0; return new Proxy(off, { get: (o, k) => k === 'currentTime' ? (performance.now() - t0) / 1e3 : k === 'state' ? 'running' : k === 'resume' ? async () => {} : typeof o[k] === 'function' ? o[k].bind(o) : o[k] }); }; });
-  await p.goto(url); await p.clock.runFor(300); await p.evaluate(setup); await p.evaluate(force);
+  await p.goto(url); await p.evaluate(() => MM.art.rest); await p.clock.runFor(300); await p.evaluate(setup); await p.evaluate(force);
   await p.addStyleTag({ content: `#cap { position: fixed; z-index: 99; left: 50%; bottom: 46px; transform: translateX(-50%); font: 700 40px/1.2 'Chakra Petch'; color: #fff; background: rgba(9,12,40,.9); border: 2px solid #5fe3ff; border-radius: 16px; padding: 12px 30px; white-space: nowrap; pointer-events: none; } #toasts, #tip { display: none !important; }` });
   const dir = out('dist/trailer/clip' + n, 'x').slice(0, -2); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true }); let f = 0;
   const cap = t => p.evaluate(t => { document.querySelector('#cap')?.remove(); if (t) { const e = document.createElement('div'); e.id = 'cap'; e.textContent = t; if (!document.querySelector('dialog[open]') && MM.app?.run) e.style.left = '486px'; (document.querySelector('dialog[open]') || document.body).append(e); } }, t);

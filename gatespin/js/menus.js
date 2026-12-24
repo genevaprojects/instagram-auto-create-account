@@ -116,7 +116,7 @@ U.hunter = () => {
 U.rankUp = (r, done) => { au.play('rank'); U.open(`<div class="rankup"><p class="lead" style="margin:0">Hunter rank</p>${badge(r)}<h2>You reached rank ${RANKS[r]}</h2><p class="lead">You now deal ${r * 6}% more damage in every run${r > 1 ? '' : ', and your outfit changes with each rank'}.</p>${A.img('hero', 'you' + r, 150).replace('class="spr"', 'class="spr" style="margin:auto;width:150px;height:150px"')}</div><div class="foot"><button class="btn go" data-a="ok">Continue</button></div>`, { ok: () => { shut = null; U.close(); done(); } }, { close: done }); };
 
 // ---- hero choices ----
-const heroOpt = (f, a, v, note = '') => `<button class="opt r${FORMS[f].star >= 3 ? 3 : FORMS[f].star}" data-a="${a}" data-v="${v}"><span class="pic">${A.img('hero', f, 62)}</span><span><h3>${FORMS[f].name}</h3><p>${FORMS[f].desc}</p>${note}</span></button>`;
+const heroOpt = (f, a, v, note = '') => `<button class="opt r${FORMS[f].star >= 3 ? 3 : FORMS[f].star}" data-a="${a}" data-v="${v}"><span class="pic">${A.img('hero', f, 100)}</span><span><h3>${FORMS[f].name}</h3><p>${FORMS[f].desc}</p>${note}</span></button>`;
 U.evolve = u => {
   const o = C.evoOptions(u);
   U.open(`${head(`${FORMS[u.f].name} earned a star`)}<p class="lead">Choose what it becomes. The next star follows the same path.</p><div class="opts">${o.map((f, i) => heroOpt(f, 'go', i)).join('')}</div>`, { go: v => { const id = u.id; shut = null; app().evolve(id, +v); U.close(); } });
@@ -180,7 +180,7 @@ U.book = (tab = 'hero') => {
   const s = S(), T = { hero: 'Heroes', fuse: 'Fusions', mon: 'Monsters', relic: 'Relics' };
   const fus = Object.values(FORMS).filter(f => f.star === 4), heroes = Object.values(FORMS).filter(f => f.star !== 4);
   const n = { hero: [heroes.filter(f => s.seen[f.id]).length, heroes.length], fuse: [fus.filter(f => s.seen[f.id]).length, fus.length], mon: [Object.keys(s.mons).length, Object.keys(MONS).length], relic: [Object.keys(s.relics).length, Object.keys(RELICS).length] };
-  const li = (ok, kind, id, h, p) => `<div class="li ${ok ? '' : 'off'}">${ok ? A.img(kind, id, 54) : A.img('dark', (kind === 'mon' ? '!' : '.') + id, 54)}<span><b>${ok ? h : 'Not found yet'}</b>${p}</span><i></i></div>`;
+  const li = (ok, kind, id, h, p) => `<div class="li ${ok ? '' : 'off'}">${ok ? A.img(kind, id, 84) : A.img('dark', (kind === 'mon' ? '!' : '.') + id, 84)}<span><b>${ok ? h : 'Not found yet'}</b>${p}</span><i></i></div>`;
   const stars = k => `<span class="stars">${'★'.repeat(k)}</span> `;
   const rows = {
     hero: () => heroes.sort((a, b) => a.star - b.star || 0).map(f => li(s.seen[f.id], 'hero', f.id, f.name, f.star === 5 ? (s.seen[f.id] ? 'Legend. ' + f.desc : 'Line up 3 wild runes.') : stars(f.star) + (s.seen[f.id] ? f.desc : f.star === 1 ? `Line up 3 ${FAM[f.fam].name} runes.` : `Raise ${FAM[f.fam].name} to ${f.star} stars.`))).join(''),

@@ -20,7 +20,7 @@ Then open http://localhost:8000.
 | `js/world.js` | Vesper City: partners, story scenes, talks, places, doors, events, lore |
 | `js/core.js` | Rules: reels, merging, fusing, your hunter, shades, rewards. No page code |
 | `js/battle.js` | The real time fight. No page code |
-| `js/art.js`, `js/draw.js` | Every picture is drawn in code, no image files |
+| `js/art.js`, `js/draw.js` | Loads the painted characters in `art`, and draws the places, effects and icons in code. If a picture is missing, a drawn version shows instead |
 | `js/audio.js` | Sound and music, made in code |
 | `js/save.js` | Progress, rank, daily quests, save codes, device sync |
 | `js/tales.js` | Story scenes, city map, crew, doors and events on screen |

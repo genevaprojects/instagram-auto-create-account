@@ -209,7 +209,7 @@ const painted = (kind, id) => kind === 'hero' ? ready[id.startsWith('you') ? 'yo
 const fetchArt = names => Promise.all(names.map(n => new Promise(ok => { const i = new Image(); i.onload = () => { ready[MM.MONS[n] ? 'm:' + n : n] = i; ok(); }; i.onerror = ok; i.src = MM.PICS?.[n] || `art/${n}.webp`; }))).then(() => {
   bank.clear(); document.querySelectorAll('canvas.spr[data-ok]').forEach(e => { e.getContext('2d').clearRect(0, 0, e.width, e.height); delete e.dataset.ok; }); paint(document);
 });
-const load = () => fetchArt(CAST).then(() => { fetchArt(PAINTED.filter(n => !CAST.includes(n))); });
+const load = () => { const first = fetchArt(CAST); MM.art.rest = first.then(() => fetchArt(PAINTED.filter(n => !CAST.includes(n)))); return first; };
 
 // ---- cache ----
 const bank = new Map();

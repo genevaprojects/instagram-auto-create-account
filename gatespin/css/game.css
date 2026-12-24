@@ -195,6 +195,7 @@ button.chip::after { content: ''; position: absolute; inset: -6px 0; }
 .opt:active { transform: translateY(3px); box-shadow: 0 1px 0 #05061a; }
 .opt h3 { font-size: 20px; } .opt p { font-size: 15px; line-height: 1.35; color: var(--soft); }
 .opt .pic { width: 66px; height: 66px; border-radius: 14px; background: #324091; display: grid; place-items: center; font: 700 30px/1 var(--disp); overflow: hidden; }
+.opt .pic .spr[data-k=hero] { margin: 0 -17px -34px; }
 .opt.r2 .pic { background: #5a43b8; } .opt.r3 .pic { background: #a8642a; }
 .opt.r2 { background: #2f2a6e; border-color: var(--violet); } .opt.r3 { background: #3d2f52; border-color: var(--go); }
 .rar { font: 900 13px/1 var(--body); color: var(--go2); }
