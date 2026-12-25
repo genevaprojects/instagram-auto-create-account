@@ -16,7 +16,7 @@ function page(flags) {
 }
 function folder(name, files) { const d = path.join(dist, name); fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true }); for (const f in files) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), files[f]); } return d; }
 const zip = (d, out, inside) => { fs.rmSync(path.join(dist, out), { force: true }); run('zip', ['-qry9', path.join(dist, out), inside ? '.' : path.basename(d)], { cwd: inside ? d : path.dirname(d) }); console.log(out, (fs.statSync(path.join(dist, out)).size / 1e6).toFixed(1) + ' MB'); };
-const legal = () => ({ 'licences/chakra-petch-OFL.txt': fs.readFileSync(at('licences/chakra-petch-OFL.txt')), 'licences/exo-2-OFL.txt': fs.readFileSync(at('licences/exo-2-OFL.txt')) });
+const legal = () => Object.fromEntries(fs.readdirSync(at('licences')).map(f => ['licences/' + f, fs.readFileSync(at('licences', f))]));
 const read = 'Gatespin\r\n\r\nTo play: open "Gatespin.html" in Chrome, Edge, Firefox or Safari. No internet needed.\r\nYour progress is kept in that browser. Copy your save code from Settings to move it to another device.\r\n';
 
 fs.mkdirSync(dist, { recursive: true });

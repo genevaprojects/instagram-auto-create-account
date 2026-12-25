@@ -1,6 +1,6 @@
 // Plays many runs with bots of different skill to check balance.
 // Usage: node tools/bots.js [runs] [only scenarios matching this]
-require('../js/data.js'); require('../js/world.js'); require('../js/core.js'); require('../js/battle.js');
+require('../js/data.js'); require('../js/generals.js'); require('../js/world.js'); require('../js/core.js'); require('../js/battle.js');
 const { core: C, battle: B, FORMS, FAMS, RELICS, FAM } = MM;
 
 // Best tiles to hold: the pair (or single wild pair) most likely to finish a line.
@@ -19,29 +19,20 @@ function goodNudge(run) {
 const slots = run => [...run.board.map((u, i) => u && { z: 'board', i, u }), ...run.bench.map((u, i) => u && { z: 'bench', i, u })].filter(Boolean);
 
 function tidy(run, skill) {
-  const evo = () => { for (const s of slots(run)) while (C.evoReady(s.u)) C.evolve(run, s.u, Math.floor(C.rnd(run) * C.evoOptions(s.u).length)); };
-  evo();
-  if (skill === 0) { // Casual: fills the field, feeds matching pairs from the bench.
-    for (const s of slots(run)) if (s.z === 'bench') { const c = run.board.indexOf(null); if (c >= 0 && C.fielded(run) < C.lim.hands(run)) C.move(run, s, { z: 'board', i: c }); }
-    for (const s of slots(run)) if (s.z === 'bench' && run.bench[s.i] === s.u) { const m = slots(run).find(t => t.u !== s.u && t.z === 'board' && FORMS[t.u.f].fam === FORMS[s.u.f].fam) || (run.bench.every(Boolean) && slots(run).find(t => t.z === 'board')); if (m) C.feed(run, s, m); evo(); }
+  const room = () => C.lim.hands(run), P = u => FORMS[u.f].mul * (1 + .13 * u.lv) * MM.RAR[MM.GENS[FORMS[u.f].gen].rar].k;
+  if (skill === 0) { // Casual: fills the field and merges doubles from the bench.
+    for (const s of slots(run)) if (s.z === 'bench') { const c = run.board.indexOf(null); if (c >= 0 && C.fielded(run) < room()) C.move(run, s, { z: 'board', i: c }); }
+    for (const s of slots(run)) if (s.z === 'bench' && run.bench[s.i] === s.u) { const m = slots(run).find(t => t.u !== s.u && t.z === 'board' && C.canMerge(t.u, s.u)); if (m) C.feed(run, s, m); }
     return;
   }
-  // Careful: fuse when possible, feed one stars into the best match, tanks in front.
+  // Careful: every double goes into the strongest hero of its class, tanks in front.
   for (let k = 0; k < 30; k++) {
-    const S = slots(run); let did = false;
-    outer: for (const a of S) for (const b of S) if (a !== b && a.u !== b.u) { const c = C.combo(a.u, b.u); if (c.fuse && FORMS[a.u.f].star === 2 && FORMS[b.u.f].star === 2 && S.length > 3) { C.fuse(run, a, b); did = true; break outer; } }
-    if (!did) {
-      const ones = S.filter(s => FORMS[s.u.f].star === 1).sort((a, b) => a.u.xp - b.u.xp);
-      if (S.length > C.lim.hands(run) || ones.length > 2) for (const a of ones) {
-        const m = S.filter(b => b.u !== a.u && FORMS[b.u.f].fam === FORMS[a.u.f].fam).sort((x, y) => (FORMS[x.u.f].star === 1 ? 0 : 1) - (FORMS[y.u.f].star === 1 ? 0 : 1) || y.u.xp - x.u.xp)[0]
-          || (S.length > C.lim.hands(run) && S.filter(b => b.u !== a.u).sort((x, y) => FORMS[y.u.f].mul - FORMS[x.u.f].mul)[0]);
-        if (m) { C.feed(run, a, m); did = true; break; }
-      }
-    }
-    evo(); if (!did) break;
+    const S = slots(run), ones = S.filter(s => FORMS[s.u.f].star === 1 && !s.u.lv).sort((a, b) => a.u.xp - b.u.xp); let did = false;
+    if (S.length > room() || ones.length > 2 || run.wave > 3) for (const a of ones) { const m = S.filter(b => b.u !== a.u && C.canMerge(b.u, a.u)).sort((x, y) => P(y.u) - P(x.u) || y.u.xp - x.u.xp)[0]; if (m) { C.feed(run, a, m); did = true; break; } }
+    if (!did) break;
   }
-  const S = slots(run).sort((a, b) => FORMS[b.u.f].mul * (1 + .13 * b.u.lv) - FORMS[a.u.f].mul * (1 + .13 * a.u.lv)).map(s => s.u);
-  const n = C.lim.hands(run), field = S.slice(0, n), rest = S.slice(n);
+  const S = slots(run).sort((a, b) => P(b.u) - P(a.u)).map(s => s.u);
+  const n = room(), field = S.slice(0, n), rest = S.slice(n);
   const tank = S.findIndex((u, i) => i >= n && C.isTank(u.f)); if (tank >= 0 && !field.some(u => C.isTank(u.f))) { rest.splice(rest.indexOf(S[tank]), 1); rest.push(field.pop()); field.push(S[tank]); }
   run.board.fill(null); run.bench.fill(null);
   const F = [1, 2, 0, 3], K = [5, 6, 4, 7]; let f = 0, k = 0;
@@ -79,7 +70,10 @@ function play(o, skill) {
     if (run.phase === 'reward') { C.choose(run, pickReward(run, skill)); continue; }
     spins(run, skill, skill && run.wave > 2 ? Math.min(100, run.wave * 12) : 0); tidy(run, skill);
     const b = B.start(run); let n = 0;
-    while (!b.done && n++ < 30 * 240) { if (run.ult >= 100 && (skill ? b.mons.length > 3 || b.mons.some(g => g.boss && g.y > 30) : n % 90 === 0)) B.overdrive(b); if (run.pw >= 100 && (skill ? b.mons.length > 2 : n % 90 === 0)) B.partner(b); B.step(b); b.fx.length = 0;
+    while (!b.done && n++ < 30 * 240) { if (run.ult >= 100 && (skill ? b.mons.length > 3 || b.mons.some(g => g.boss && g.y > 30) : n % 90 === 0)) B.overdrive(b); if (run.pw >= 100 && (skill ? b.mons.length > 2 : n % 90 === 0)) B.partner(b);
+      // Careful players tap a glowing hero at once. Without a tap the hero does it alone a little later.
+      if (skill && n % 10 === 0 && b.mons.length > 1) for (const u of b.units) if (u.en >= 100 && !u.dead) B.unleash(b, u.id);
+      B.step(b); b.fx.length = 0;
       // Rush spins are used at once by careful players and now and then by casual ones.
       if (run.rushN && !b.done && n % (skill ? 20 : 110) === 0 && b.mons.length) { run.held = []; if (skill) for (const h of goodHolds(run)) C.toggleHold(run, h); const q = C.spin(run); if (q) { B.cast(b, q); tidy(run, skill); B.sync(b); } } }
     secs += b.t; run.ev.length = 0;
@@ -96,12 +90,17 @@ if (require.main === module) {
   // One process per CPU core, each playing its share of the scenarios.
   const { fork } = require('child_process'), N = +process.argv[2] || 60;
   const full = {}, mid = {}; for (const u of MM.UPS) { full[u.id] = u.max; mid[u.id] = Math.floor(u.max / 2); }
-  const jobs = [];
-  const T = { new: [{}, [[0,0],[2,0],[4,0],[0,1],[4,1]]], half: [mid, [[2,0],[4,0],[5,0],[0,1],[2,1],[4,1],[0,2]]], full: [full, [[4,1],[0,2],[2,2],[4,2],[5,0],[5,1],[5,2]]] };
-  for (const un in T) for (const [stage, diff] of T[un][1]) for (const skill of [0, 1]) jobs.push([`${un} s${stage + 1} d${diff} ${skill ? 'careful' : 'casual'}`, { stage, diff, ups: T[un][0], rank: { new: 0, half: 2, full: 4 }[un] }, skill]);
-  for (let s = 1; s < 6; s++) jobs.push([`half s3 d1 load ${MM.LOADS[s].id}`, { stage: 2, diff: 1, load: s, ups: mid }, 1]);
-  MM.DAILY.forEach((d, i) => { for (const skill of [0, 1]) jobs.push([`daily ${d.id}+${MM.DAILY[(i + 3) % 7].id} s${i % 3 + 1} ${skill ? 'careful' : 'casual'}`, { stage: i % 3, diff: 1, load: i % 5, ups: {}, daily: [d.id, MM.DAILY[(i + 3) % 7].id] }, skill]); });
-  jobs.push(['endless full careful', { endless: true, ups: full }, 1]);
+  const jobs = [], map = l => Object.fromEntries(l.map(g => [MM.GENS[g].fam, g])), up = (l, n) => Object.fromEntries(l.map(g => [g, n]));
+  // Teams a player has at the start, after some summons, and at the end.
+  const R = MM.STARTERS, first = R.map(g => g === 'huaxiong' ? 'guanyu' : g), some = ['taishici', 'zhangfei', 'guanyu', 'luxun', 'huatuo', 'simayi'], end = ['huangzhong', 'zhaoyun', 'guanyu', 'zhouyu', 'liubei', 'zhugeliang'];
+  const T = { new: [{}, first, 0, 0, [[0,0],[1,0],[2,0],[4,0],[0,1],[4,1]]], some: [mid, some, 2, 2, [[2,0],[4,0],[5,0],[0,1],[2,1],[4,1],[0,2]]], end: [full, end, 5, 4, [[4,1],[0,2],[2,2],[4,2],[5,0],[5,1],[5,2]]] };
+  for (const k in T) { const [ups, tm, plus, rank, at] = T[k]; for (const [stage, diff] of at) for (const skill of [0, 1]) jobs.push([`${k} s${stage + 1} d${diff} ${skill ? 'careful' : 'casual'}`, { stage, diff, ups, team: map(tm), lead: tm[2], plus: up(tm, plus), rank }, skill]); }
+  jobs.push(['rare s1 d0 careful', { stage: 0, diff: 0, ups: {}, team: map(R) }, 1], ['rare s1 d0 casual', { stage: 0, diff: 0, ups: {}, team: map(R) }, 0]);
+  // One hero at a time in the same team, so no hero is a trap.
+  for (const g in MM.GENS) jobs.push([`hero ${g} ${MM.GENS[g].rar}`, { stage: 2, diff: 1, ups: mid, rank: 2, team: { ...map(some), [MM.GENS[g].fam]: g } }, 1]);
+  for (const depth of [2, 5, 8, 10]) for (const skill of [0, 1]) jobs.push([`depth ${depth} s3 ${skill ? 'careful' : 'casual'}`, { stage: 2, diff: 1, depth, ups: full, rank: 4, team: map(end), plus: up(end, 5) }, skill]);
+  MM.DAILY.forEach((d, i) => { for (const skill of [0, 1]) jobs.push([`daily ${d.id}+${MM.DAILY[(i + 3) % 7].id} s${i % 3 + 1} ${skill ? 'careful' : 'casual'}`, { stage: i % 3, diff: 1, ups: {}, team: map(some), daily: [d.id, MM.DAILY[(i + 3) % 7].id] }, skill]); });
+  jobs.push(['endless end careful', { endless: true, ups: full, rank: 4, team: map(end), plus: up(end, 5) }, 1]);
   if (process.argv[3]) { const re = new RegExp(process.argv[3]); jobs.splice(0, jobs.length, ...jobs.filter(j => re.test(j[0]))); }
   const go = ([label, o, skill]) => { let w = 0, wv = 0, s = 0, ln = 0, st = 0, yo = 0, sh = 0; for (let i = 0; i < N; i++) { const r = play({ ...o, seed: label + i }, skill); w += r.win ? 1 : 0; yo += r.you; sh += r.sh; wv += r.w; s += r.secs; ln += r.run.stats.lines / Math.max(1, r.run.stats.spins); st += r.run.over ? r.run.over.gems : 0; }
     return label.padEnd(30) + ' win ' + String(Math.round(100 * w / N)).padStart(3) + '%  waves ' + (wv / N).toFixed(1).padStart(4) + '  battle min ' + (s / N / 60).toFixed(1).padStart(4) + '  lines/spin ' + (ln / N).toFixed(2) + '  gems ' + (st / N).toFixed(0) + '  you ' + (100 * yo / N).toFixed(0) + '% shades ' + (100 * sh / N).toFixed(0) + '%'; };

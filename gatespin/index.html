@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Gatespin</title>
-<meta name="claude:search" content="Gatespin is a browser game: a rune machine mixed with an auto battler and tower defense. The lowest ranked hunter in Vesper City spins a talking machine to summon heroes, fights beside one of seven partners and raises defeated monsters as shades. Six gates on a city map, a six chapter story with two endings, 48 heroes, 15 fusions, 46 relics, endless mode and a daily gate. Dark fantasy look in indigo, cyan and amber. Roguelite, similar in genre to Slotbound and Luck be a Landlord.">
+<meta name="claude:search" content="Gatespin is a browser game: a rune machine mixed with an auto battler and tower defense. The lowest ranked hunter in Vesper City spins a talking machine to summon 24 legends of the Three Kingdoms (R, SR, SSR and UR), lets their ultimates loose, fights beside one of seven partners and raises defeated monsters as shades. Six gates on a city map, a six chapter story with two endings, 24 generals of the Three Kingdoms with R, SR, SSR and UR rarity to summon and collect, each with a named ultimate, 46 relics, endless mode and a daily gate. Dark fantasy look in indigo, cyan and amber. Roguelite, similar in genre to Slotbound and Luck be a Landlord.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0d22">
 <link rel="artifact-thumbnail" href="thumb.png">
@@ -27,12 +27,14 @@
   </section>
   <section id="machine" aria-label="Rune machine"></section>
   <div id="card" aria-live="polite"></div>
+  <div id="cut" aria-hidden="true"></div>
 </main>
 <dialog id="sheet" aria-labelledby="sheet-title"><div id="sheet-in"></div></dialog>
 <div id="toasts" role="status" aria-live="polite"></div>
 <div id="tip" hidden></div>
 <noscript>Gatespin needs JavaScript to run.</noscript>
 <script src="js/data.js"></script>
+<script src="js/generals.js"></script>
 <script src="js/world.js"></script>
 <script src="js/core.js"></script>
 <script src="js/battle.js"></script>
@@ -41,6 +43,7 @@
 <script src="js/save.js"></script>
 <script src="js/draw.js"></script>
 <script src="js/menus.js"></script>
+<script src="js/heroes.js"></script>
 <script src="js/tales.js"></script>
 <script src="js/main.js"></script>
 </body>

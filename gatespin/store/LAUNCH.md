@@ -27,6 +27,7 @@ Make them again at any time: `node tools/build.js`, then `cd desktop && npm inst
 5. Upload the Windows, Mac and Linux folders with SteamPipe and send the build for review.
 
 ## Before you charge money
+- **Random summons.** Heroes come from random summons that cost only scrolls earned by playing. Nothing random can be bought. Say so in the content survey and age rating forms, because some ask about random items. If you ever sell scrolls for money, the loot box rules of each country apply, so do not add that without advice.
 - **Name.** Search for "Gatespin" in the trademark registers of the countries you care about. A web search found no game with this name, which is not a legal check.
 - **Warnings on download.** The Windows and Mac apps are not signed. Windows shows a blue "unknown publisher" box, and Mac refuses the first double click. Signing needs a paid Apple developer account and a Windows certificate in your name. Steam downloads avoid most of this.
 - **Try each app** on a real Windows computer and a real Mac.

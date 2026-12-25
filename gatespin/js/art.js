@@ -1,7 +1,7 @@
 // Every picture in the game is drawn here with canvas paths, then cached.
 // Sprites are drawn in a box of about 100 x 100 units centred on 0,0. Light comes from the upper left.
 (() => {
-const MM = globalThis.MM, { FORMS, FAM } = MM;
+const MM = globalThis.MM, { FORMS, FAM, GENS, RAR } = MM;
 const INK = '#0e1030', T = Math.PI * 2;
 let c; // current context
 
@@ -77,20 +77,6 @@ const CLASS = {
   cleric: (b, s) => ({ skin: SK.c, hair: b === 'B' ? '#d9543f' : '#fff2d0', eye: '#e0a020', style: b === 'B' ? 'spiky' : 'bob', cloth: b === 'B' ? '#c9467f' : '#fff4dc', trim: GOLD, cape: s > 2 ? (b === 'B' ? '#5a2a7a' : '#e8b83f') : 0, robe: b !== 'B', mood: b === 'B' ? 0 : 'calm', pants: '#4a2f6a', back: b === 'A' && s > 2 ? () => wings('#fff8e0', .9) : 0, hat: b === 'B' ? () => { path(p => { p.moveTo(-24, -26); p.quadraticCurveTo(-10, -52, 24, -40); p.quadraticCurveTo(30, -30, 22, -26); p.quadraticCurveTo(0, -34, -24, -26); }, '#5a2a7a', 2.8); curve([-14, -38, -30, -56, -38, -42], 6, INK); curve([-14, -38, -30, -56, -38, -42], 3, '#7fe0a8'); } : () => halo(0, -43, b ? 20 : 15), front: () => { if (b === 'B') { at(12, 20, -.6, 1, () => { rr(-3, -36, 6, 28, 2, '#7a4a2a', 2.4); ell(0, 4, 13, 15, '#e09a4a'); ell(0, 2, 4.4, 4.4, INK, 0); seg([[-1.5, -30], [-1.5, 12]], 1.2, '#fff'); seg([[1.5, -30], [1.5, 12]], 1.2, '#fff'); }); hand(2, 20, SK.c); } else { sleeve(14, 11, 27, 12, '#fff4dc'); staff(31, 8, .08, () => { ell(0, -34, 10, 10, null, 7, INK); ell(0, -34, 10, 10, null, 3.4, GOLD); ell(0, -34, 4.6, 4.6, '#fffbe0', 0); }); hand(30, 12, SK.c); } } }),
   frost: (b, s) => ({ skin: SK.a, hair: '#eaf6ff', eye: '#38b6f0', style: b === 'B' ? 'tail' : 'long', brow: '#8ab4d4', cloth: b === 'B' ? '#2f6fb8' : '#3f8fd0', trim: s > 2 ? GOLD : '#dff6ff', cape: s > 2 ? '#1d3f86' : 0, robe: b !== 'B', mood: b === 'B' ? 'fierce' : 0, hat: b === 'A' ? () => { hood('#dff0ff')(); hood; } : 0, front: () => { sleeve(14, 11, 27, 12, '#3f8fd0'); if (b === 'B') at(30, 10, .35, 1, () => { seg([[0, 34], [0, -20]], 7, INK); seg([[0, 34], [0, -20]], 3.4, '#8fb4e6'); poly([[-8, -16], [0, s > 2 ? -56 : -48], [8, -16], [0, -10]], '#a5ecff', 2.6); poly([[-2, -18], [0, -40], [0, -14]], '#fff', 0); }); else staff(31, 8, .08, () => crystal(0, -26, 0, 20)); hand(29, 13, SK.a); if (b === 'A') { flake(-38, -16, 9); if (s > 2) { flake(-34, 14, 7); flake(42, 22, 6); } } if (b === 'B' && s > 2) { crystal(-26, 6, -.7, 24); crystal(-20, 0, -.3, 18); } } }),
 };
-// What the second class of a fusion brings along: colours, something behind, something on top.
-const BLEND = {
-  archer: { back: () => arrows(5), hat: hood('#2f8048') },
-  guard: { cloth: '#5b86d6', hat: helm('#c4d2ee', '#ff5a5a'), front: () => { for (const k of [-1, 1]) ell(k * 17, 7, 9, 7, '#c4d2ee', 2.6); } },
-  breaker: { cloth: '#d9702c', back: () => { for (let i = 0; i < 9; i++) { const a = -T / 2 + i / 8 * T / 2; at(0, 6, 0, 1, () => poly([[Math.cos(a - .16) * 22, Math.sin(a - .16) * 24], [Math.cos(a) * 50, Math.sin(a) * 52], [Math.cos(a + .16) * 22, Math.sin(a + .16) * 24]], '#ff9d4a', 2.4)); } } },
-  pyro: { cloth: '#8f2330', hair: '#ff6a3a', eye: '#ff8a2a', front: () => { flame(-15, -36, .85); flame(15, -36, .85); flame(0, -42, 1.1); } },
-  cleric: { cloth: '#fff4dc', back: () => wings('#fff8e0', .92), front: () => halo(0, -46, 20) },
-  frost: { cloth: '#2c62b0', hair: '#eaf6ff', eye: '#38b6f0', back: () => { crystal(-22, 2, -.8, 30); crystal(22, 2, .8, 30); crystal(-13, -20, -.35, 34); crystal(13, -20, .35, 34); } },
-};
-const LEGEND = {
-  sunEmpress: { skin: SK.c, hair: '#2a1a2e', eye: '#ffb52e', style: 'long', cloth: '#f2f0ff', trim: GOLD, robe: 1, cape: '#e8752f', aura: '#ffb52e', back: () => { for (let i = 0; i < 14; i++) { const a = i / 14 * T; poly([[Math.cos(a - .13) * 34, -14 + Math.sin(a - .13) * 34], [Math.cos(a) * 52, -14 + Math.sin(a) * 47], [Math.cos(a + .13) * 34, -14 + Math.sin(a + .13) * 34]], GOLD, 2.2); } ell(0, -14, 35, 34, '#ff8a3a', 2.6); }, hat: () => crown(0, -36, 1.1), front: () => { flame(-34, 6, 1.1); flame(34, 6, 1.1); hand(-27, 16, SK.c); hand(27, 16, SK.c); } },
-  dawnSaint: { skin: SK.a, hair: '#ffe9b0', eye: '#58a8ff', brow: '#c9a24a', style: 'long', cloth: '#ffffff', trim: '#ff8fc0', robe: 1, mood: 'calm', aura: '#ff9fd0', back: () => wings('#ffe3f2', 1.12), hat: () => halo(0, -46, 23, '#ff9fd0'), front: () => { staff(-32, 8, -.06, () => { star5(0, -34, 14, '#ff9fd0', 2.6); }); hand(-31, 12, SK.a); hand(24, 18, SK.a); } },
-  swordLord: { skin: SK.e, hair: '#c9253d', eye: '#ffd23f', glow: 1, style: 'spiky', cloth: '#23263f', trim: '#ff4f5e', cape: '#5a0f22', mood: 'fierce', aura: '#ff4f5e', back: () => { for (const k of [-1, 1]) path(p => { p.moveTo(k * 14, -30); p.quadraticCurveTo(k * 34, -38, k * 33, -58); p.quadraticCurveTo(k * 18, -52, k * 6, -34); }, '#f3e3c2', 2.6); sword(-24, 20, -.55, 66, '#ffd9d9', '#ff4f5e'); }, front: () => { sword(30, 20, .32, 62, '#ffe1e1', '#ff4f5e'); hand(29, 22, '#23263f'); hand(-24, 22, '#23263f'); } },
-};
 // You. The outfit improves with your rank, E to S.
 const you = k => hero({ skin: SK.e, hair: '#33222e', eye: '#ffb52e', glow: k > 2, style: 'spiky', cloth: ['#5a6285', '#3f5f8a', '#2f4a80', '#2b3a6e', '#26305e', '#1e2348'][k], trim: k > 1 ? '#ffb52e' : '#9aa3c4', mood: k ? 'fierce' : 0, cape: k > 3 ? '#ff7a2e' : k > 2 ? '#38406e' : 0, aura: k > 1 ? '#ffb52e' : 0,
   chest: () => { path(p => { p.moveTo(-17, 1); p.quadraticCurveTo(0, 12, 17, 1); p.quadraticCurveTo(18, 9, 8, 12); p.quadraticCurveTo(0, 15, -10, 12); p.quadraticCurveTo(-19, 9, -17, 1); }, '#ff6a4a', 2.6); path(p => { p.moveTo(-12, 9); p.quadraticCurveTo(-26, 16, -30, 30); p.quadraticCurveTo(-22, 30, -18, 34); p.quadraticCurveTo(-14, 20, -5, 13); }, '#ff6a4a', 2.6); },
@@ -125,10 +111,8 @@ function clunk() {
 
 function draw(id) {
   if (id.startsWith('you')) return you(+id.slice(3) || 0);
-  const F = FORMS[id];
-  if (F.legend) return hero(LEGEND[id]);
-  if (F.star === 4) { const a = CLASS[F.fam]('', 3), b = BLEND[F.fam2]; return hero({ ...a, cape: 0, mood: 'fierce', trim: GOLD, ...b, aura: FAM[F.fam2].col, skin: a.skin, back: () => { a.back && F.fam !== 'archer' && a.back(); b.back && b.back(); }, front: () => { a.front(); b.front && b.front(); } }); }
-  const o = CLASS[F.fam](F.star > 1 ? id.slice(-2, -1) : '', F.star); if (F.star === 3) o.aura = FAM[F.fam].col; hero(o);
+  const F = FORMS[id] || { ...GENS[id], star: 1 };
+  const o = CLASS[F.fam](F.star > 1 ? 'A' : '', F.star); if (F.star === 3) o.aura = FAM[F.fam].col; hero(o);
 }
 
 // The doors between waves.
@@ -179,6 +163,7 @@ const GH = {
 
 // ---- icons (single colour) ----
 const ICON = {
+  door: 'M5 2h14v20H5zm2.500 2.500v15h9v-15zM13 11h2.200v3H13z', eye: 'M12 5c5 0 9 4 10.500 7C21 15 17 19 12 19S3 15 1.500 12C3 9 7 5 12 5zm0 2.800a4.200 4.200 0 100 8.400 4.200 4.200 0 000-8.400zm0 2.200a2 2 0 110 4 2 2 0 010-4z', shield: 'M12 1.500l9 3v7c0 5.500-3.800 9.200-9 11-5.200-1.800-9-5.500-9-11v-7z', people: 'M8 4a3.500 3.500 0 110 7 3.500 3.500 0 010-7zm8.500 1a3 3 0 110 6 3 3 0 010-6zM1 20c0-4 3-7 7-7s7 3 7 7zm15.500 0c0-2.600-.9-4.900-2.400-6.500.7-.3 1.500-.5 2.400-.5 3.500 0 6 2.600 6 7z',
   heart: 'M12 21C5 15 2 11.5 2 7.8 2 4.9 4.2 3 6.8 3 9 3 11 4.3 12 6.2 13 4.3 15 3 17.2 3 19.8 3 22 4.9 22 7.8 22 11.5 19 15 12 21z',
   coin: 'M12 2a10 10 0 100 20 10 10 0 000-20zm0 4l1.8 3.9 4.2.5-3.1 2.9.8 4.2L12 15.4 8.3 17.5l.8-4.2L6 10.4l4.2-.5z',
   gem: 'M6 3h12l4 6-10 12L2 9zm1.6 2.5L5.4 8.6h3.6l1-3.1zm5.9 0l1 3.1h4.1l-2.2-3.1zM8.6 11l3.4 6 3.4-6z',
@@ -200,24 +185,36 @@ const icon = (n, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}"
 // ---- painted pictures ----
 // Every character has a painted picture in art/. Until one has loaded, or if it never does, the drawing above is used.
 // Each file is square, with the feet at 90% of the height, so it fits the same box as the drawings.
-const CAST = ['you', 'wren', 'bram', 'tessa', 'iggy', 'odile', 'linnea', 'aurel', 'pike', 'sable', 'clunk', 'wild', 'coin', 'curse', 'archer', 'guard', 'breaker', 'pyro', 'cleric', 'frost'], ready = {};
+const CAST = ['you', 'wren', 'bram', 'tessa', 'iggy', 'odile', 'linnea', 'aurel', 'pike', 'sable', 'clunk', 'wild', 'coin', 'curse'], ready = {};
 // The menu icons, the gate and the places. The place you are about to enter loads with the main cast, the others after.
-const UI = { crew: 'heart', ups: 'up', book: 'book', awards: 'cup', daily: 'cal', gem: 'gem', heart: 'heart', deck: 'crate' };
-const SETS = MM.STAGES.map(s => 'place-' + s.id), FIRST = [...CAST, 'gate', ...Object.keys(UI).map(k => 'ui-' + k)];
-const PAINTED = [...new Set([...CAST, ...Object.keys(FORMS), ...Object.keys(MM.MONS)])];
+const UI = { crew: 'heart', ups: 'up', book: 'book', awards: 'cup', daily: 'cal', gem: 'gem', heart: 'heart', deck: 'crate', heroes: 'people', scroll: 'book' };
+const SETS = ['hall', ...MM.STAGES.map(s => 'place-' + s.id)], FIRST = [...CAST, 'gate', ...Object.keys(UI).map(k => 'ui-' + k)];
+const PAINTED = [...new Set([...CAST, ...Object.keys(MM.MONS), ...Object.keys(GENS), ...Object.keys(GENS).map(g => 'card-' + g)])];
+// Where the face is on each splash card: middle x and y as a share of the card, for reels and portraits.
+const FACE = { caocao: [.585, .262], dianwei: [.503, .2], diaochan: [.5, .225], guanyu: [.533, .25], huangzhong: [.443, .255], huatuo: [.587, .25], huaxiong: [.5, .24], liubei: [.527, .3], lubu: [.56, .275], luxun: [.53, .235], pangtong: [.45, .26], simayi: [.537, .24], sunshangxiang: [.443, .27], taishici: [.433, .25], xiahouyuan: [.467, .215], xiaoqiao: [.49, .25], zhangfei: [.497, .215], zhangjiao: [.493, .31], zhaoyun: [.583, .31], zhenji: [.557, .215], zhoutai: [.55, .235], zhouyu: [.48, .31], zhugeliang: [.533, .195], zhurong: [.493, .255] };
 // Where each monster's eyes are, from the middle of its picture, so its ghost can keep them burning. tools/pictures.py prints this.
 const GHOST_EYES = { king: [[-3.7, -19.4], [5.8, -20.2]], bat: [[-12.5, -6.9], [2.3, -6.9]], beetle: [[-23.5, 5.5], [-4.8, 4.7]], bigslime: [[-12.5, -12.1], [4.4, -12.1]], conductor: [[.3, -24], [12.7, -25.1]], dragon: [[-9.1, -39.3]], drummer: [[-1.8, -26.6], [7.6, -26.6]], goblin: [[-5.6, -8.2], [7.5, -9]], hound: [[-40.9, -9.3], [-20.1, -9.3]], knight: [[5.2, -22], [11.5, -22]], ogre: [[-24, -30.7], [-13.2, -30.7]], queen: [[-2.3, -28.3], [5.1, -28.3]], shaman: [[.8, -17.8], [11.4, -18.7]], slime: [[-17.2, 9.3], [8.9, 10.4]], slimeking: [[-14.1, -5.5], [14.1, -5.5]], spider: [[-9.1, 13.6], [7.9, 13.6]], thief: [[4, -17.8], [18.5, -15.3]], titan: [[-5, -34.8], [5, -34.8]] };
 const GLOW = { sable: '#ff8ab8', clunk: '#5fe3ff', king: '#b07bff' };
-const painted = (kind, id) => kind === 'hero' ? ready[id.startsWith('you') ? 'you' : id] : kind === 'pal' || kind === 'sym' ? ready[id] : kind === 'ui' ? ready[id === 'coin' ? id : 'ui-' + id] : kind === 'mon' && ready['m:' + id];
+const painted = (kind, id) => kind === 'hero' ? ready[id.startsWith('you') ? 'you' : FORMS[id]?.gen || id] : kind === 'face' ? ready['card-' + id] : kind === 'pal' || kind === 'sym' ? ready[id] : kind === 'ui' ? ready[id === 'coin' ? id : 'ui-' + id] : kind === 'mon' && ready['m:' + id];
 // The main cast and the runes come first, so the front page looks right early on a slow connection.
 const src = n => MM.PICS?.[n] || `art/${n}.webp`;
 const fetchArt = names => Promise.all(names.map(n => new Promise(ok => { const i = new Image(); i.onload = () => { ready[MM.MONS[n] ? 'm:' + n : n] = i; ok(); }; i.onerror = ok; i.src = src(n); }))).then(() => {
   bank.clear(); MM.art.shown?.(); document.querySelectorAll('canvas.spr[data-ok]').forEach(e => { e.getContext('2d').clearRect(0, 0, e.width, e.height); delete e.dataset.ok; }); paint(document);
 });
-const load = st => { const now = [...FIRST, 'place-' + st.id, st.boss, 'knight', 'hound'], first = fetchArt(now); MM.art.rest = first.then(() => fetchArt([...PAINTED, ...SETS].filter(n => !now.includes(n)))); return first; };
+const load = (st, team = []) => { const now = [...FIRST, ...team, ...team.map(g => 'card-' + g), 'place-' + st.id, st.boss, 'knight', 'hound'], first = fetchArt(now); MM.art.rest = first.then(() => fetchArt([...PAINTED, ...SETS].filter(n => !now.includes(n)))); return first; };
+
+// Pictures that are needed now, if they have not arrived yet.
+const want = ids => { const l = ids.flatMap(g => [g, 'card-' + g]).filter(n => !ready[n]); return l.length ? fetchArt(l) : Promise.resolve(); };
 
 // ---- cache ----
 const bank = new Map();
+// A general's face, cut from the splash card. On the reels it has a frame in the colour of the class, so equal runes are easy to spot.
+function face(id, tile, px, s) {
+  const G = GENS[id], pic = ready['card-' + id], g = c.createLinearGradient(0, -62, 0, 62), T2 = TILE[G.fam]; g.addColorStop(0, T2[0]); g.addColorStop(1, T2[1]); c.fillStyle = g; c.fillRect(-62, -62, 124, 124);
+  if (pic) { const [x, y] = FACE[id], w = pic.width, k = (tile ? .33 : .36) * w; c.imageSmoothingQuality = 'high'; c.drawImage(pic, Math.max(0, Math.min(w - k, x * w - k / 2)), Math.max(0, y * pic.height - k * .52), k, k, -62, -62, 124, 124); }
+  else { c.save(); c.beginPath(); c.rect(-62, -62, 124, 124); c.clip(); c.translate(-3, 24); c.scale(1.52, 1.52); draw(id); c.restore(); }
+  if (tile) { const col = FAM[G.fam].col, q = c.createLinearGradient(0, 10, 0, 62); q.addColorStop(0, col + '00'); q.addColorStop(1, col + 'cc'); c.fillStyle = q; c.fillRect(-62, 10, 124, 52); c.lineWidth = 9; c.strokeStyle = col; c.beginPath(); c.roundRect(-62, -62, 124, 124, 16); c.stroke(); }
+}
 function sprite(kind, id, px) {
   const key = kind + id + '@' + px; let s = bank.get(key);
   if (s) return s;
@@ -225,9 +222,10 @@ function sprite(kind, id, px) {
   c = s.getContext('2d'); c.translate(px / 2, px / 2); const k = px / 124; c.scale(k, k);
   const copy = tint => { const b = sprite(id[0] === '!' ? 'mon' : 'hero', id.slice(1), px); c = s.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(b, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = tint; c.fillRect(0, 0, px, px); };
   const pic = painted(kind, id);
-  if (pic && kind !== 'sym') { const F = kind === 'hero' && FORMS[id], you = kind === 'hero' && !F ? +id.slice(3) : 0, col = F ? F.star > 2 && (FAM[F.fam2 || F.fam]?.col || '#ffd76a') : you > 1 ? '#ffb52e' : GLOW[id]; if (col) light(0, 0, 60, col, you ? .25 + you * .08 : .5); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingQuality = 'high'; if (kind === 'ui' && id === 'coin') c.drawImage(pic, pic.width * .13, pic.width * .13, pic.width * .74, pic.width * .74, 0, 0, px, px); else c.drawImage(pic, 0, 0, px, px); }
+  if (GENS[id] && (kind === 'sym' || kind === 'face')) face(id, kind === 'sym', px, s);
+  else if (pic && kind !== 'sym') { const F = kind === 'hero' && FORMS[id], you = kind === 'hero' && !F ? +id.slice(3) : 0, col = F ? F.star > 2 && RAR[GENS[F.gen].rar].col : you > 1 ? '#ffb52e' : GLOW[id]; if (col) light(0, 0, 60, col, you ? .25 + you * .08 : .5); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingQuality = 'high'; if (kind === 'ui' && id === 'coin') c.drawImage(pic, pic.width * .13, pic.width * .13, pic.width * .74, pic.width * .74, 0, 0, px, px); else c.drawImage(pic, 0, 0, px, px); }
   else if (kind === 'hero') { c.translate(0, 6); draw(id); } else if (kind === 'pal') { c.translate(0, 6); id === 'clunk' ? clunk() : hero(PEOPLE[id]()); } else if (kind === 'ui') { c.scale(4.6, 4.6); c.translate(-12, -12); c.fillStyle = { heart: '#ff6b5e', gem: '#d59bff', coin: '#ffb52e' }[id] || '#eef1ff'; c.fill(new Path2D(ICON[UI[id] || id]), 'evenodd'); } else if (kind === 'door') door(id); else if (kind === 'mon') { c.translate(0, 4); GH[id](); }
-  else if (kind === 'sym') { const g = c.createLinearGradient(0, -62, 0, 62); g.addColorStop(0, TILE[id][0]); g.addColorStop(1, TILE[id][1]); c.fillStyle = g; c.beginPath(); c.roundRect(-62, -62, 124, 124, 16); c.fill(); c.save(); c.clip(); if (pic) { c.imageSmoothingQuality = 'high'; if (SYMBOL[id]) c.drawImage(pic, -62, -62, 124, 124); else { light(0, -6, 60, FAM[id].col, .7); c.drawImage(pic, -107, -53, 214, 214); } } else if (SYMBOL[id]) { c.scale(1.12, 1.12); SYMBOL[id](); } else { light(0, -6, 60, FAM[id].col, .7); c.translate(-3, 24); c.scale(1.52, 1.52); draw(id); } c.restore(); }
+  else if (kind === 'sym') { const g = c.createLinearGradient(0, -62, 0, 62); g.addColorStop(0, TILE[id][0]); g.addColorStop(1, TILE[id][1]); c.fillStyle = g; c.beginPath(); c.roundRect(-62, -62, 124, 124, 16); c.fill(); c.save(); c.clip(); if (pic) { c.imageSmoothingQuality = 'high'; c.drawImage(pic, -62, -62, 124, 124); } else if (SYMBOL[id]) { c.scale(1.12, 1.12); SYMBOL[id](); } c.restore(); }
   // A shade is the monster as a dark shape with burning eyes and a thin glowing edge.
   else if (kind === 'shade') { const log = eyeLog = [], p2 = painted('mon', id), at = c.getTransform(); if (p2) c.drawImage(p2, -62, -62, 124, 124); else { c.translate(0, 4); GH[id](); } eyeLog = null; const g = c.createLinearGradient(0, -50, 0, 50); g.addColorStop(0, p2 ? 'rgba(62,42,150,.74)' : 'rgba(38,24,92,.86)'); g.addColorStop(1, p2 ? 'rgba(96,62,214,.6)' : 'rgba(78,46,190,.62)'); c.globalCompositeOperation = 'source-atop'; c.fillStyle = g; c.fillRect(-70, -70, 140, 140); c.globalCompositeOperation = 'source-over'; for (const [m, x, y, z] of log) { c.setTransform(m); for (const q of [-9, 9]) { light(x + q * z, y, 13 * z, '#7bf0ff', .9); ell(x + q * z, y, 4 * z, 5 * z, '#d8fbff', 0); } } if (p2) { c.setTransform(at); for (const [x, y] of GHOST_EYES[id] || []) { light(x, y, 9, '#7bf0ff', .95); ell(x, y, 3.4, 2, '#d8fbff', 0); } } c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-over'; c.shadowColor = '#7b6bff'; c.shadowBlur = px * .05; c.drawImage(s, 0, 0); c.shadowBlur = 0; }
   else if (kind === 'white') copy('#fff'); else if (kind === 'dark') copy('rgba(120,132,190,.4)');
@@ -272,7 +270,7 @@ function scene(ctx, st, L, top, R, B = 312) {
     const g = c.createLinearGradient(0, H, 0, B); g.addColorStop(0, 'rgba(6,8,30,.05)'); g.addColorStop(.45, 'rgba(6,8,30,.3)'); g.addColorStop(1, 'rgba(6,8,30,.42)'); c.fillStyle = g; c.fillRect(L, H, R - L, B - H);
     c.save(); c.beginPath(); c.rect(L, H, R - L, 400); c.clip(); c.scale(1, .5); light(200, H * 2, 190, glow, .42); c.restore();
     paintedGate(200, H - 38, 112, glow);
-    for (let i = 1; i < 4; i++) { c.beginPath(); c.setLineDash([5, 9]); c.moveTo(200 + (i * 100 - 200) * .8, H + 14); c.lineTo(i * 100, 304); c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = 2; c.stroke(); c.setLineDash([]); }
+    for (let i = 1; i < 4; i++) { c.beginPath(); c.setLineDash([5, 9]); c.moveTo(200 + (i * 100 - 200) * .8, H + 14); c.lineTo(i * 100, B - 8); c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = 2; c.stroke(); c.setLineDash([]); }
     return;
   }
   const g = c.createLinearGradient(0, top, 0, 120); g.addColorStop(0, mix(dark, '#000000', .25)); g.addColorStop(1, mix(mid, hot, .3)); c.fillStyle = g; c.fillRect(L, top, R - L, 520 - top);
@@ -283,17 +281,17 @@ function scene(ctx, st, L, top, R, B = 312) {
   if (st.id === 'city') for (const [x, y, w, col] of [[L + 26, H - 34, 9, hot], [R - 38, H - 42, 10, glow], [96, H - 26, 8, lamp]]) { light(x + w / 2, y + 14, 30, col, .6); rr(x, y, w, 30, 3, col, 0); for (let q = 0; q < 3; q++) rr(x + 2, y + 4 + q * 9, w - 4, 5, 1, dark, 0); }
   gate(200, H - 36, .82, glow);
   // Ground, lit by the gate.
-  const road = c.createLinearGradient(0, H, 0, 310); road.addColorStop(0, mix(mid, glow, .22)); road.addColorStop(.35, mix(mid, dark, .45)); road.addColorStop(1, mix(dark, '#000000', .1)); c.fillStyle = road; c.fillRect(L, H, R - L, 500);
+  const road = c.createLinearGradient(0, H, 0, B - 2); road.addColorStop(0, mix(mid, glow, .22)); road.addColorStop(.35, mix(mid, dark, .45)); road.addColorStop(1, mix(dark, '#000000', .1)); c.fillStyle = road; c.fillRect(L, H, R - L, 500);
   c.save(); c.beginPath(); c.rect(L, H, R - L, 400); c.clip(); c.scale(1, .5); light(200, H * 2, 210, glow, .5); c.restore();
-  c.strokeStyle = 'rgba(255,255,255,.07)'; c.lineWidth = 1.4; for (let y = H + 12, i = 0; y < 306; y += 13 + i * 1.7, i++) { c.beginPath(); c.moveTo(L, y); c.lineTo(R, y); c.stroke(); }
-  for (let i = 1; i < 4; i++) { c.beginPath(); c.setLineDash([5, 9]); c.moveTo(200 + (i * 100 - 200) * .8, H + 4); c.lineTo(i * 100, 304); c.strokeStyle = 'rgba(255,255,255,.13)'; c.lineWidth = 2; c.stroke(); c.setLineDash([]); }
-  if (st.id === 'metro') for (let i = 0; i < 4; i++) { const x = 50 + i * 100; c.strokeStyle = 'rgba(0,0,0,.32)'; c.lineWidth = 5; for (let y = H + 14; y < 300; y += 18) { c.beginPath(); c.moveTo(x - 24, y); c.lineTo(x + 24, y); c.stroke(); } c.strokeStyle = 'rgba(255,210,220,.28)'; c.lineWidth = 3; for (const k of [-15, 15]) { c.beginPath(); c.moveTo(x + k, H + 6); c.lineTo(x + k, 304); c.stroke(); } }
-  if (st.id === 'harbour') { c.fillStyle = 'rgba(150,255,225,.15)'; for (let y = H + 16; y < 300; y += 26) for (let x = L + (y % 52); x < R; x += 84) { c.beginPath(); c.ellipse(x, y, 22, 2.4, 0, 0, T); c.fill(); } }
-  if (['spire', 'keep', 'throne'].includes(st.id)) { c.fillStyle = 'rgba(0,0,0,.17)'; for (let y = H + 14; y < 300; y += 34) for (let x = L; x < R; x += 50) c.fillRect(x + (y % 68 > 33 ? 25 : 0), y, 46, 30); }
+  c.strokeStyle = 'rgba(255,255,255,.07)'; c.lineWidth = 1.4; for (let y = H + 12, i = 0; y < B - 6; y += 13 + i * 1.7, i++) { c.beginPath(); c.moveTo(L, y); c.lineTo(R, y); c.stroke(); }
+  for (let i = 1; i < 4; i++) { c.beginPath(); c.setLineDash([5, 9]); c.moveTo(200 + (i * 100 - 200) * .8, H + 4); c.lineTo(i * 100, B - 8); c.strokeStyle = 'rgba(255,255,255,.13)'; c.lineWidth = 2; c.stroke(); c.setLineDash([]); }
+  if (st.id === 'metro') for (let i = 0; i < 4; i++) { const x = 50 + i * 100; c.strokeStyle = 'rgba(0,0,0,.32)'; c.lineWidth = 5; for (let y = H + 14; y < B - 12; y += 18) { c.beginPath(); c.moveTo(x - 24, y); c.lineTo(x + 24, y); c.stroke(); } c.strokeStyle = 'rgba(255,210,220,.28)'; c.lineWidth = 3; for (const k of [-15, 15]) { c.beginPath(); c.moveTo(x + k, H + 6); c.lineTo(x + k, B - 8); c.stroke(); } }
+  if (st.id === 'harbour') { c.fillStyle = 'rgba(150,255,225,.15)'; for (let y = H + 16; y < B - 12; y += 26) for (let x = L + (y % 52); x < R; x += 84) { c.beginPath(); c.ellipse(x, y, 22, 2.4, 0, 0, T); c.fill(); } }
+  if (['spire', 'keep', 'throne'].includes(st.id)) { c.fillStyle = 'rgba(0,0,0,.17)'; for (let y = H + 14; y < B - 12; y += 34) for (let x = L; x < R; x += 50) c.fillRect(x + (y % 68 > 33 ? 25 : 0), y, 46, 30); }
   // Street lamps and rubble at the sides, only where there is room.
   for (const [x, y, z] of [[-34, 120, 1], [434, 120, 1], [-96, 190, 1.35], [496, 190, 1.35], [-180, 250, 1.7], [580, 250, 1.7]]) if (x > L - 10 && x < R + 10) { light(x, y - 62 * z, 46 * z, glow, .55); rr(x - 3 * z, y - 56 * z, 6 * z, 60 * z, 2, mix(dark, '#000000', .3), 2); crystal2(x, y - 60 * z, z, glow); ell(x, y + 5 * z, 13 * z, 5 * z, mix(dark, '#000000', .3), 2); }
 }
 const crystal2 = (x, y, s, col) => { poly([[x, y - 17 * s], [x + 9 * s, y - 4 * s], [x, y + 10 * s], [x - 9 * s, y - 4 * s]], mix(col, '#ffffff', .3), 2.4); poly([[x, y - 12 * s], [x, y + 5 * s], [x - 5 * s, y - 4 * s]], '#fff', 0); };
 
-MM.art = { sprite, img, paint, load, icon, scene, src, has: n => !!ready[n], INK, mix };
+MM.art = { sprite, img, paint, load, want, icon, scene, src, has: n => !!ready[n], FACE, INK, mix };
 })();

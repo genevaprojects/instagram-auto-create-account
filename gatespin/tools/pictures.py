@@ -20,16 +20,22 @@ MONS = {
     'conductor': (109, 49, 615, 590, (.40, .30), (.56, .29)), 'queen': (47, 0, 603, 580, (.46, .30), (.55, .30)),
     'dragon': (0, 14, 639, 585, (.42, .20)),
 }
-BIG = CAST + ['king', 'slimeking', 'titan', 'conductor', 'queen', 'dragon', 'sunEmpress', 'dawnSaint', 'swordLord']
+BIG = CAST + ['king', 'slimeking', 'titan', 'conductor', 'queen', 'dragon']
+GENS = 'xiahouyuan taishici huangzhong sunshangxiang zhoutai zhangfei caocao zhaoyun huaxiong dianwei guanyu lubu zhurong zhangjiao luxun zhouyu xiaoqiao huatuo liubei diaochan pangtong zhenji simayi zhugeliang'.split()
+BIG += GENS
+# The splash pictures (card-NAME) are 600 by 900 and the summon hall 900 by 1350.
 # Places are wide pictures, and the title is cropped to its letters. The menu icons (ui-*) fill their square.
 PLACES = 'city harbour metro spire keep throne'.split()
-UI = 'crew ups book awards daily gem heart deck'.split()
+UI = 'crew ups book awards daily gem heart deck heroes scroll'.split()
 out = pathlib.Path(__file__).parent.parent / 'art'; out.mkdir(exist_ok=True)
 def make(f):
     eyes = None; n = f.stem
     if n in PLACES or n == 'logo':
         im = Image.open(f); im = im.convert('RGB') if n in PLACES else im.convert('RGBA').crop(im.convert('RGBA').getchannel('A').point(lambda a: 255 if a > 24 else 0).getbbox())
         w = 1440 if n in PLACES else 1280; o = out / (('place-' if n in PLACES else '') + n + '.webp'); im.resize((w, round(w * im.height / im.width)), Image.LANCZOS).save(o, quality=80, method=6); return n, None, o.stat().st_size
+    if n == 'hall' or n.startswith('card-'):
+        im = Image.open(f).convert('RGB'); w = 900 if n == 'hall' else 600; h = w * 3 // 2; k = max(w / im.width, h / im.height); im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+        x = (im.width - w) // 2; y = (im.height - h) // 2; o = out / (n + '.webp'); im.crop((x, y, x + w, y + h)).save(o, quality=82, method=6); return n, None, o.stat().st_size
     ui = n in UI; S = 144 if ui else 320 if n == 'gate' else 640 if n in BIG else 256 if n in ICONS else 448
     im = Image.open(f).convert('RGBA'); im = im.reduce(max(1, min(im.size) // 1000)); im = im.crop(im.getchannel('A').point(lambda a: 255 if a > 24 else 0).getbbox())
     if n in MONS:

@@ -70,7 +70,7 @@ U.pals = sel => `<div class="scroller tight">${Object.keys(PALS).map(k => { cons
 U.pal = () => {
   const run = app().run, k = run.pal, P = PALS[k];
   U.open(`${head(P.name)}<div class="tale">${face(k, 120)}<div><p>${P.bio}</p></div></div><div class="list"><div class="li"><span style="color:var(--cyan)">${A.icon('up', 24)}</span><span><b>Always on</b>${P.pas}</span><i></i></div><div class="li"><span style="color:var(--go)">${A.icon('bolt', 24)}</span><span><b>${P.pow}</b>${P.desc}</span><span class="n">${Math.round(run.pw)}%</span></div></div>
-    <p class="lead" style="margin-top:14px">Winning lines charge the power. ${k === 'aurel' ? 'Lines with a wild rune' : `${NAMES[k]}'s own class, ${MM.FAM[P.fam].name},`} charge it almost twice as fast. When the portrait glows during a fight, tap it.</p>`);
+    <p class="lead" style="margin-top:14px">Winning lines charge the power. ${k === 'aurel' ? 'Lines with a wild rune' : `Lines of ${U.nm(P.fam)}`} charge it almost twice as fast. When the portrait glows during a fight, tap it.</p>`);
 };
 const bar = (v, m) => `<div class="bar" role="img" aria-label="${v} of ${m}"><i style="width:${Math.min(100, v / m * 100)}%"></i></div>`;
 U.crew = (tab = 'crew', keep) => {

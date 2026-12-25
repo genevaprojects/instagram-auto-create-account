@@ -1,11 +1,11 @@
 // The parts that keep runs different: lucky merges, powers, spells, marks, omens, twists, pairs, depths.
 const test = require('node:test'), assert = require('node:assert/strict'), path = require('path');
 globalThis.localStorage ??= { d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = String(v); } };
-for (const f of ['data', 'world', 'core', 'battle', 'save']) require(path.join(__dirname, '../js/' + f + '.js'));
+for (const f of ['data', 'generals', 'world', 'core', 'battle', 'save']) require(path.join(__dirname, '../js/' + f + '.js'));
 const { play } = require('../tools/bots.js');
-const MM = globalThis.MM, { core: C, battle: BT, save: SV, POWERS, MARKS, OMENS, TWISTS, SPELLS, DUOS, NEWR, RELICS, DEPTHS } = MM;
+const MM = globalThis.MM, { core: C, battle: BT, save: SV, POWERS, MARKS, OMENS, TWISTS, GENS, FORMS, FAMS, KINGS, OATHS, FEATS, RAR, PITY, DUOS, NEWR, RELICS, DEPTHS } = MM;
 const run = (o = {}) => { const r = C.newRun({ seed: 'v', ...o }); r.ev = []; return r; };
-const put = (r, z, i, f, xp = 0) => { const u = C.newUnit(r, f); u.tr = []; u.xp = xp; r[z][i] = u; return u; };
+const put = (r, z, i, f, xp = 0) => { const u = C.newUnit(r, FORMS[f] ? f : C.formOf(r, f));  u.xp = xp; r[z][i] = u; return u; };
 const B = (z, i) => ({ z, i }), G = 'archer guard breaker pyro cleric frost'.split(' ');
 
 test('merges turn out lucky about as often as promised, and a dry spell raises the chance', () => {
@@ -15,28 +15,65 @@ test('merges turn out lucky about as often as promised, and a dry spell raises t
 });
 test('great counts double, perfect fills the star, wonder also rolls a power', () => {
   const seen = new Set();
-  for (let i = 0; i < 400 && seen.size < 4; i++) { const r = run({ seed: 'm' + i }), u = put(r, 'board', 0, 'archerA2'); put(r, 'bench', 0, 'archer'); const q = C.feed(r, B('bench', 0), B('board', 0)); seen.add(q.luck);
+  for (let i = 0; i < 400 && seen.size < 4; i++) { const r = run({ seed: 'm' + i }), u = put(r, 'board', 0, 'taishici2'); put(r, 'bench', 0, 'archer'); const q = C.feed(r, B('bench', 0), B('board', 0)); seen.add(q.luck);
     if (!q.luck) assert.equal(u.xp, 1); if (q.luck === 'great') assert.equal(u.xp, 2); if (q.luck === 'perfect') { assert.equal(MM.FORMS[u.f].star, 3); assert.equal(u.pw.length, 1); } if (q.luck === 'wonder') assert.equal(u.pw.length, 2); }
   assert.equal(seen.size, 4);
 });
 test('the merge preview matches what a plain merge does', () => {
-  for (const [f, xp, lv] of [['archer', 0, 0], ['archer', 1, 0], ['archerA2', 3, 0], ['archerA3', 0, 0], ['archerA3', 2, 0], ['archerA3', 2, 1]]) for (let i = 0; i < 12; i++) {
+  for (const [f, xp, lv] of [['archer', 0, 0], ['archer', 1, 0], ['taishici2', 3, 0], ['taishici3', 0, 0], ['taishici3', 2, 0], ['taishici3', 2, 1]]) for (let i = 0; i < 12; i++) {
     const r = run({ seed: 'p' + f + xp + i }), u = put(r, 'board', 0, f, xp), a = put(r, 'bench', 0, 'archer'); u.lv = lv; u.pw = []; const o = C.outcome(u, a), q = C.feed(r, B('bench', 0), B('board', 0)); if (q.luck) continue;
-    assert.equal(o.up === 'star', q.evolve || u.f !== f); assert.equal(o.up === 'power' || o.up === 'level', u.lv > lv); if (o.up === 'power') assert.equal(u.pw.length, 1); if (o.up === 'level') assert.equal(u.pw.length, 0);
+    assert.equal(o.up === 'star', u.f !== C.formOf(r, 'archer', MM.FORMS[f]?.star || 1) && FORMS[u.f].star > (FORMS[f]?.star || 1)); assert.equal(o.up === 'power' || o.up === 'level', u.lv > lv); if (o.up === 'power') assert.equal(u.pw.length, 1); if (o.up === 'level') assert.equal(u.pw.length, 0);
   }
 });
 test('powers pass on, never repeat, stop at four, work on every hero, and can be rerolled for coins', () => {
   const r = run(); for (const f of Object.keys(MM.FORMS)) { const u = put(r, 'board', 0, f); for (let i = 0; i < 6; i++) C.givePower(r, u); assert.equal(u.pw.length, 4); assert.equal(new Set(u.pw).size, 4); for (const v of Object.values(C.stats(r, u, 0))) if (typeof v === 'number') assert.ok(Number.isFinite(v)); }
   const u = r.board[0], old = [...u.pw], c = C.rerollCost(r); r.coins = c; assert.ok(C.rerollPower(r, B('board', 0), 1)); assert.equal(r.coins, 0); assert.notEqual(u.pw[1], old[1]); assert.equal(new Set(u.pw).size, 4); assert.ok(C.rerollCost(r) > c); assert.equal(C.rerollPower(r, B('board', 0), 1), null);
-  const x = put(r, 'board', 1, 'archerA2'), y = put(r, 'board', 2, 'guardA2'); x.pw = ['storm']; y.pw = ['midas']; const z = C.fuse(r, B('board', 1), B('board', 2)); assert.ok(z.pw.includes('storm') && z.pw.includes('midas') && z.pw.length >= 3);
+  const x = put(r, 'board', 1, 'taishici2'), y = put(r, 'board', 2, 'taishici2'); x.pw = ['storm']; y.pw = ['midas']; C.feed(r, B('board', 2), B('board', 1)); assert.ok(x.pw.includes('storm') && x.pw.includes('midas'));
 });
-test('every power changes a fight', () => { for (const k in POWERS) { const r = run(), u = put(r, 'board', 0, 'archerA3'), a = C.stats(r, u, 0); u.pw = [k]; const o = put(r, 'board', 1, 'guard'), b = C.stats(r, u, 0); if (k === 'leader') { u.pw = []; const p = C.stats(r, o, 1).spd; u.pw = [k]; assert.ok(C.stats(r, o, 1).spd > p); } else assert.notDeepEqual(a, b, k); } });
+test('every power changes a fight', () => { for (const k in POWERS) { const r = run(), u = put(r, 'board', 0, 'taishici3'), a = C.stats(r, u, 0); u.pw = [k]; const o = put(r, 'board', 1, 'guard'), b = C.stats(r, u, 0); if (k === 'leader') { u.pw = []; const p = C.stats(r, o, 1).spd; u.pw = [k]; assert.ok(C.stats(r, o, 1).spd > p); } else assert.notDeepEqual(a, b, k); } });
 
-const fight = (o = {}) => { const r = run(o); put(r, 'board', 0, 'guardA2'); put(r, 'board', 5, 'clericA2'); r.wave = 6; const b = BT.start(r); for (let i = 0; i < 150; i++) BT.step(b); b.fx.length = 0; return [r, b]; };
-test('every line cast in a fight has a spell, and each one does its job', () => {
-  for (const k in SPELLS) { const [r, b] = fight(), on = b.mons.filter(g => g.hp > 0 && g.y > -6), hp = on.map(g => g.hp); assert.ok(on.length > 2); b.units.forEach(u => { u.hp = u.max * .3; }); r.hp = 5; const c = r.coins;
-    BT.cast(b, { lines: [{ sym: k }], sparks: 0 }); assert.ok(b.fx.some(f => f.t === 'spell' && f.k === k));
-    const hurt = on.some((g, i) => g.hp < hp[i]); if (['archer', 'breaker', 'frost', 'legend'].includes(k)) assert.ok(hurt, k); if (k === 'pyro') assert.ok(on.every(g => g.burnT > 0)); if (k === 'guard') assert.ok(b.units.every(u => u.shield > 0)); if (k === 'cleric') { assert.ok(b.units.every(u => u.hp > u.max * .3)); assert.equal(r.hp, 6); } if (k === 'coin') assert.equal(r.coins, c + on.length * 2); if (k === 'frost') assert.ok(on.some(g => g.frz > 1)); }
+const fight = (o = {}) => { const r = run(o); put(r, 'board', 0, 'zhoutai2'); put(r, 'board', 5, 'xiaoqiao2'); r.wave = 6; const b = BT.start(r); for (let i = 0; i < 150; i++) BT.step(b); b.fx.length = 0; return [r, b]; };
+test('every ultimate does what its words say', () => {
+  for (const g in GENS) { const G = GENS[g], d = G.ult.do, r = run({ team: { ...run().team, [G.fam]: g } }); put(r, 'board', 0, 'zhoutai2'); put(r, 'board', 5, 'xiaoqiao2'); const me = put(r, 'board', 1, g + '2'); r.wave = 6; const b = BT.start(r); for (let i = 0; i < 150; i++) BT.step(b);
+    b.fx.length = 0; r.hp = 5; const on = b.mons.filter(m => m.hp > 0 && m.y > -6), hp = on.map(m => m.hp), l = b.units.find(u => u.id === me.id); assert.ok(on.length > 2); b.units.forEach(u => { u.hp = u.max * .3; u.shield = 0; u.dead = false; });
+    l.en = 99; assert.equal(BT.unleash(b, me.id), false, g); l.en = 100; assert.equal(BT.unleash(b, me.id), true, g); assert.ok(l.en < 50, g); assert.ok(b.fx.some(f => f.t === 'cut' && f.g === g && f.by === 'tap'), g);
+    if (d.hit || d.arrows || d.big || d.zap) assert.ok(on.some((m, i) => m.hp < hp[i]), g + ' hurts'); if (d.burn) assert.ok(on.some(m => m.burnT > 0 || m.hp <= 0), g + ' burns'); if (d.freeze) assert.ok(on.some(m => m.frz > 0 || m.hp <= 0), g + ' stops');
+    if (d.shield) assert.ok(b.units.every(u => u.shield > 0), g + ' shields'); if (d.heal) assert.ok(b.units.every(u => u.hp > u.max * .3), g + ' heals'); if (d.wall) assert.equal(r.hp, 5 + d.wall, g); }
+});
+test('a line in a fight calls that hero, also when the hero is not on the field, and coins pay', () => {
+  for (const k of [...FAMS, 'legend', 'coin']) { const [r, b] = fight(), c = r.coins, hp = b.mons.reduce((a, g) => a + g.hp, 0); BT.cast(b, { lines: [{ sym: k }], heroes: [], sparks: 0 }); if (k === 'coin') assert.ok(r.coins > c); else assert.ok(b.fx.some(f => f.t === 'cut' && f.by === 'line' && (k === 'legend' || GENS[f.g].fam === k)), k); assert.ok(b.mons.reduce((a, g) => a + g.hp, 0) <= hp); }
+});
+test('energy fills in a fight, and a full hero acts alone when nobody taps', () => {
+  const r = run(); put(r, 'board', 0, 'zhoutai3'); put(r, 'board', 5, 'taishici3'); r.wave = 9; const b = BT.start(r); let n = 0; while (!b.done && n++ < 9000) BT.step(b); assert.ok(b.fx.some(f => f.t === 'cut' && f.by === 'self')); assert.ok(r.stats.uses > 0);
+});
+test('kingdoms and oaths count different heroes on the field only', () => {
+  const r = run({ team: { archer: 'huangzhong', guard: 'zhangfei', breaker: 'guanyu', pyro: 'luxun', cleric: 'liubei', frost: 'zhugeliang' } }), a = put(r, 'board', 0, 'guanyu'), base = C.stats(r, a, 0);
+  put(r, 'board', 1, 'guanyu'); assert.equal(C.kings(r).shu.n, 1); put(r, 'bench', 0, 'liubei'); put(r, 'bench', 1, 'zhangfei'); assert.equal(C.kings(r).shu.n, 1); assert.equal(C.oaths(r).length, 0);
+  put(r, 'board', 2, 'liubei'); assert.equal(C.kings(r).shu.tier, 1); put(r, 'board', 3, 'zhangfei'); assert.deepEqual(C.oaths(r).map(o => o.id), ['peach']); assert.ok(C.stats(r, a, 0).atk > base.atk * 1.2); assert.ok(C.stats(r, a, 0).maxHp > base.maxHp);
+  put(r, 'board', 1, 'zhugeliang'); assert.equal(C.kings(r).shu.tier, 2);
+});
+test('rarity and rank make a hero stronger, and stars matter most', () => {
+  const p = (g, plus = 0, s = '') => { const r = run({ plus: { [g]: plus } }); return C.stats(r, put(r, 'board', 0, g + s), 0).maxHp; }; const byR = Object.keys(RAR).map(q => RAR[q].k); assert.deepEqual([...byR].sort((a, b) => a - b), byR); assert.ok(p('lubu', 5) > p('lubu')); assert.ok(p('huaxiong', 0, '2') > p('lubu', 5));
+});
+const hall = (seed, scr = 1e6) => { SV.S = SV.fresh(); SV.S.scr = scr; let x = seed; return () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; }; };
+test('summons keep the promised chances and the promised latest summon', () => {
+  const rnd = hall(7), n = { R: 0, SR: 0, SSR: 0, UR: 0 }; let ur = 0, ss = 0; for (let i = 0; i < 30000; i++) { const p = SV.pull(rnd); n[p.rar]++; ur = p.rar === 'UR' ? 0 : ur + 1; ss = p.rar === 'UR' || p.rar === 'SSR' ? 0 : ss + 1; assert.ok(ur < PITY.UR && ss < PITY.SSR); }
+  assert.ok(n.UR / 30000 >= RAR.UR.p && n.UR / 30000 < .04, 'UR ' + n.UR / 30000); assert.ok(n.SSR / 30000 >= RAR.SSR.p && n.SSR / 30000 < .17, 'SSR ' + n.SSR / 30000); assert.equal(Object.values(RAR).reduce((a, r) => a + r.p, 0).toFixed(6), '1.000000');
+});
+test('a wish comes at least every second time, copies raise the rank, and spare ones turn into crystals', () => {
+  const rnd = hall(3); SV.S.wish = 'lubu'; let miss = 0; for (let i = 0; i < 9000; i++) { const p = SV.pull(rnd); if (p.rar === 'UR') { miss = p.id === 'lubu' ? 0 : miss + 1; assert.ok(miss < 2); } }
+  assert.equal(SV.S.gen.lubu, MM.PLUS + 1); assert.ok(SV.S.gems > 0); assert.equal(SV.S.scr, 1e6 - 9000); SV.S.scr = 0; assert.equal(SV.pull(rnd), null);
+});
+test('the first ten hold a UR hero, a better hero joins the team, and crystals buy scrolls', () => {
+  for (let i = 1; i < 60; i++) { const rnd = hall(i * 991, 10); SV.S.gift = 1; const got = SV.ten(rnd); assert.equal(got.length, 10); assert.ok(got.some(p => p.rar === 'UR')); assert.equal(SV.S.gift, 0); assert.equal(SV.S.scr, 0); assert.ok(got.filter(p => p.rar === 'UR').some(p => SV.S.team.includes(p.id))); assert.equal(SV.ten(rnd), null); }
+  hall(1, 0); SV.S.gems = SV.PRICE; assert.ok(SV.trade()); assert.equal(SV.S.scr, 1); assert.equal(SV.trade(), false);
+});
+test('the best team has one hero of each class and is never weaker than the first six', () => { hall(1); for (const g in GENS) SV.S.gen[g] = 1; const t = SV.bestTeam(); assert.deepEqual(t.map(g => GENS[g].fam), FAMS); assert.ok(OATHS.some(o => o.who.every(g => t.includes(g)))); });
+test('new rules wait for their run', () => { const at = n => ['doors', 'quests', 'twists', 'marks', 'omens'].filter(f => C.has(run({ feat: n }), f)); assert.deepEqual(at(0), []); assert.deepEqual(at(1), ['doors', 'quests']); assert.equal(at(4).length, 5); assert.deepEqual(FEATS.map(f => f.id), ['doors', 'quests', 'twists', 'marks', 'omens']); });
+test('a save from before the heroes keeps its progress and gets thank-you scrolls', () => { const o = SV.fresh(); delete o.gen; delete o.team; o.gems = 50; o.stats.runs = 12; o.clears['0-0'] = 1; o.ups.dmg = 2; const s = SV.clean(o); assert.equal(s.gems, 50); assert.equal(s.clears['0-0'], 1); assert.equal(s.ups.dmg, 2); assert.equal(s.scr, 44); assert.equal(s.gift, 1); assert.equal(s.team.length, 6); });
+test('every hero is complete, and nothing is both weak and rare', () => {
+  assert.equal(Object.keys(GENS).length, 24); for (const f of FAMS) assert.deepEqual(Object.values(GENS).filter(g => g.fam === f).map(g => g.rar), ['R', 'SR', 'SSR', 'UR']);
+  for (const g of Object.values(GENS)) { assert.equal(g.k.length, 3); assert.equal(g.d.length, 3); assert.ok(g.zh && g.bio && g.title && KINGS[g.king] && g.ult.desc.length < 100, g.id); } for (const o of OATHS) for (const g of o.who) assert.ok(GENS[g], o.id);
 });
 test('kills charge Rush spins, at most three wait, and they are free without raising the price', () => {
   const [r] = fight(); r.rush = r.rushN = 0; C.rushUp(r, C.lim.rush(r)); assert.equal(r.rushN, 1); C.rushUp(r, 999); assert.equal(r.rushN, 3); r.coins = 0; r.spins = 3; assert.ok(C.spin(r)); assert.equal(r.rushN, 2); assert.equal(r.spins, 3);
@@ -52,14 +89,16 @@ test('extra lines only win with their relic', () => { const g = ['archer', 'guar
 
 const auto = (o, sk = 1) => { const w = play({ seed: 'z', ...o }, sk); assert.ok(w); return w; };
 test('every omen can be picked and played', () => { for (const id in OMENS) { const r = C.newRun({ seed: 'o' + id, omens: true }); r.offer.opts[0].id = id; C.choose(r, 0); assert.equal(r.phase, 'prep'); assert.equal(r.omen, id); assert.ok(r.hp > 0 && C.lim.hands(r) > 0); assert.ok(SV.cleanRun(JSON.parse(JSON.stringify(r))), id); } });
-test('every twist starts a wave that can end', () => { for (const id in TWISTS) for (const w of [5, 13]) { const r = run(); put(r, 'board', 0, 'guardA3'); put(r, 'board', 5, 'archerA3'); r.wave = w; r.twist = id; const b = BT.start(r); let n = 0; while (!b.done && n++ < 9000) BT.step(b); assert.ok(b.done, id + ' ' + w); } });
+test('every twist starts a wave that can end', () => { for (const id in TWISTS) for (const w of [5, 13]) { const r = run(); put(r, 'board', 0, 'zhoutai3'); put(r, 'board', 5, 'taishici3'); r.wave = w; r.twist = id; const b = BT.start(r); let n = 0; while (!b.done && n++ < 9000) BT.step(b); assert.ok(b.done, id + ' ' + w); } });
 test('runs with omens end at every depth, and deeper is harder on paper', () => { for (let d = 0; d <= DEPTHS.length; d++) auto({ stage: d % 6, diff: 1, depth: d, omens: true, seed: 'd' + d }, d % 2); const a = run({ depth: 2 }), b = run({ depth: 7 }); assert.ok(C.M(b, 'monHp') > C.M(a, 'monHp')); });
 test('every pair is two real relics and pays when both are held', () => { for (const d of DUOS) { assert.ok(RELICS[d.a] && RELICS[d.b], d.id); const r = run(); r.relics.push(d.a); assert.equal(C.duos(r).length, 0); r.relics.push(d.b); assert.deepEqual(C.duos(r).map(x => x.id), [d.id]); } });
 test('relics that are still locked are never offered', () => { for (let i = 0; i < 80; i++) { const r = run({ seed: 'k' + i, known: 3 }); r.wave = 10; for (const o of C.relicOpts(r, 3)) assert.ok(NEWR.indexOf(o.id) < 3, o.id); } });
-test('a run saved before all this still opens, and made-up marks, omens and powers are refused', () => {
-  const r = JSON.parse(JSON.stringify(run())); for (const k of ['omen', 'twist', 'marks', 'mk', 'pmk', 'rush', 'rushN', 'heat', 'depth', 'known', 'spot', 'unl', 'prr']) delete r[k];
-  const o = SV.cleanRun(r); assert.ok(o); assert.equal(C.lim.rush(o) > 0, true); o.coins = 99; assert.ok(C.spin(o));
+test('made-up marks, omens, powers and heroes in a saved run are refused', () => {
   const bad = f => { const q = JSON.parse(JSON.stringify(run())); f(q); assert.equal(SV.cleanRun(q), null); };
-  bad(q => { q.omen = 'nope'; }); bad(q => { q.mk[0] = 'nope'; }); bad(q => { q.marks = { nope: 2 }; }); bad(q => { q.twist = 'x'; }); bad(q => { q.depth = 99; }); bad(q => { q.board[0] = { ...C.newUnit(q, 'archer'), pw: ['nope'] }; });
+  bad(q => { q.omen = 'nope'; }); bad(q => { q.team.archer = 'lubu'; }); bad(q => { q.plus = { nope: 1 }; }); bad(q => { q.sworn = ['nope']; }); bad(q => { q.mk[0] = 'nope'; }); bad(q => { q.marks = { nope: 2 }; }); bad(q => { q.twist = 'x'; }); bad(q => { q.depth = 99; }); bad(q => { q.board[0] = { ...C.newUnit(q, 'taishici'), pw: ['nope'] }; });
 });
-test('no text here has a long dash or an emoji', () => { for (const o of [POWERS, MARKS, OMENS, TWISTS, SPELLS, DUOS, DEPTHS]) assert.doesNotMatch(JSON.stringify(o), /[\u2013\u2014\u{1f300}-\u{1faff}]/u); });
+test('no text here has a long dash or an emoji', () => { for (const o of [POWERS, MARKS, OMENS, TWISTS, GENS, KINGS, OATHS, FEATS, DUOS, DEPTHS]) assert.doesNotMatch(JSON.stringify(o), /[\u2013\u2014\u{1f300}-\u{1faff}]/u); });
+test('the leader is on the field when a run starts, and only a team member can lead', () => {
+  const r = run({ team: { ...run().team, breaker: 'guanyu' }, lead: 'guanyu' }); assert.deepEqual(C.units(r).map(u => u.f), ['guanyu']); assert.equal(r.ev.length, 0); assert.ok(C.giftReady(r));
+  hall(1); assert.ok(SV.S.team.includes(SV.leader())); SV.S.lead = 'lubu'; assert.notEqual(SV.leader(), 'lubu'); SV.S.gen.lubu = 1; SV.S.team[2] = 'lubu'; assert.equal(SV.leader(), 'lubu'); assert.equal(SV.decode(SV.code()).lead, 'lubu');
+});

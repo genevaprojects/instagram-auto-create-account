@@ -231,6 +231,7 @@ const LORE = [
   { n: 0, t: 'The gates', p: 'A gate is a door that opens from the other side. It stays until whatever is guarding it falls. Small ones close by themselves. The six in Vesper never have.' },
   { n: 0, t: 'The Guild', p: 'Tests, ranks and insures hunters. The test is a needle in a glass box. It measures how much power you have. It has no way to measure what you do with it.' },
   { n: 1, t: 'Echoes', p: 'When a gate takes a hunter, something of them rings on, the way a glass does. Clunk can hear it. A line of three runes is loud enough to call one out, which is why the same archer can arrive five times.' },
+  { n: 1, t: 'Old names', p: 'The loudest echoes are eighteen hundred years old. Three kingdoms fought for one empire, and their generals never learned to stop. Ask for help near a gate and one of them turns up with a very large weapon.' },
   { n: 2, t: 'Forgotten things', p: 'Nothing in the Hollow was made there. A statue nobody visited, a train nobody met, a warning nobody read. Each one went on doing its job, harder and harder, waiting for somebody to notice.' },
   { n: 3, t: 'Shades', p: 'A beaten monster does not have to go back. If someone it respects asks it to stay, it can get up as a shade. Most of them seem relieved. Nobody had asked before.' },
   { n: 4, t: 'The price', p: 'A rune machine has to be paid. The first hunter paid in names, because he thought he had plenty. Clunk changed the price to coins afterwards. It has never told anyone what that cost to do.' },
@@ -287,8 +288,8 @@ const EVENTS = {
     { t: 'Bottom left', d: 'Win a rare relic and lose 2 barrier health.', fx: { relic: 2, hp: -2 }, s: 'The door falls beautifully. So does some of the street.' },
     { t: 'Use the key', d: 'Gain 28 coins.', fx: { coins: 28 }, s: 'Inside: petty cash and a note that says "well done for checking".' }] },
   sky: { who: 'iggy', t: 'Test launch', p: 'Iggy has built something the size of a car. "It is either a firework or a signal to every monster in the district. Shall we?"', o: [
-    { t: 'Light it', d: 'Half the time: a legend joins you. Otherwise 2 curses next wave.', p: .5, fx: { hero: 'legend' }, s: 'The sky goes gold. Somebody very old and very strong comes to see who made it.', bad: { hex: 2 }, no: 'It goes sideways. "That was the signal one," says Iggy.' },
-    { t: 'Take it apart', d: 'Add 1 wild rune to your deck.', fx: { wild: 1 }, s: 'In the middle of the powder there is one bright star rune. "So THAT is where I left it."' }] },
+    { t: 'Light it', d: 'Half the time: a UR guest joins you. Otherwise 2 curses next wave.', p: .5, fx: { hero: 'legend' }, s: 'The sky goes gold. Somebody very old and very strong comes to see who made it.', bad: { hex: 2 }, no: 'It goes sideways. "That was the signal one," says Iggy.' },
+    { t: 'Take it apart', d: 'Add 1 wild rune to your reels.', fx: { wild: 1 }, s: 'In the middle of the powder there is one bright star rune. "So THAT is where I left it."' }] },
   report: { who: 'linnea', t: 'Tomorrow, today', p: 'Linnea hands you a forecast for the next ten minutes. Parts of it are crossed out. Parts of it are about you.', o: [
     { t: 'Read it', d: '2 free rerolls, and your partner power is ready.', fx: { reroll: 2, pw: 100 }, s: 'You now know when it will rain. It is a small thing, and it helps.' },
     { t: 'Do not read it', d: 'Gain 2 heroes.', fx: { hero: 'any', hero2: 'any' }, s: '"Good," she says. "The forecast said you would say that, and that two people would like you for it."' }] },
@@ -300,7 +301,7 @@ const EVENTS = {
     { t: 'Give it a wrong name', d: 'Gain 1 curse next wave and 45 coins.', fx: { hex: 1, coins: 45 }, s: '"Bartholomew," says the well, delighted. Coins come up on the bucket.' },
     { t: 'Walk away', d: 'Nothing happens.', fx: {}, s: 'It does not call after you. That is somehow worse.' }] },
   arrows: { who: 'wren', t: 'Lost and found', p: 'Wren is halfway up a lamp post, pulling out an arrow. "Eleven years! Same post! Hold this ladder, will you?"', o: [
-    { t: 'Hold the ladder', d: 'Gain an Archer with 2 stars.', fx: { hero: 'archer2' }, s: 'She drops down with four arrows and an old friend who heard the noise.' },
+    { t: 'Hold the ladder', d: 'Gain your archer with 2 stars.', fx: { hero: 'archer2' }, s: 'She drops down with four arrows and an old friend who heard the noise.' },
     { t: 'Look at the view instead', d: '+2 nudges and 1 free reroll.', fx: { nudge: 2, reroll: 1 }, s: 'From up here the reels make more sense. So do most things.' }] },
   mirror: { who: 'clunk', t: 'The machine asks for a favour', p: '"My second reel sticks," says Clunk, not looking at you. "It has stuck since Aurel. You could hit it. Gently. If you want."', o: [
     { t: 'Fix the reel', d: 'Swap your rarest runes for 1 wild rune.', fx: { trim: 1, wild: 1 }, s: 'A click, then a purr. "We will never speak of this," says Clunk.' },
@@ -321,7 +322,7 @@ const QUIPS = {
   hot: ['Do not stop now.', 'I am getting warm.', 'Oh, we are COOKING.', 'Keep your hand on that lever.'],
   low: ['The barrier is making a noise.', 'Less spinning, more surviving.', 'I am bolted down, you know. I cannot run.'],
   boss: ['That is a big one.', 'I knew it when it was small.', 'Aim for the middle.'],
-  fuse: ['Two for one. I love it.', 'That should not work, and yet.', 'Beautiful. Horrible. Beautiful.'],
+  oath: ['They swore it under a peach tree. Now duck.', 'Old friends. The dangerous kind.', 'Look at them. Eighteen hundred years and still showing off.'],
   broke: ['I do not take credit.', 'Coins, rookie. I run on coins.', 'Kill something shiny.'],
   legend: ['I did not know I still had that in me.', 'Everybody stand up straight.'],
   hold: ['Good choice.', 'Bold.', 'I would have held the other one.'],

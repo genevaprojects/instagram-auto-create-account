@@ -1,7 +1,7 @@
 // Draws the store pictures and the trailer from the game itself. Needs Playwright, and ffmpeg for the trailer.
 //   node tools/store.js art      covers and capsules, in store/art
 //   node tools/store.js shots    screenshots, in store/screenshots
-//   node tools/store.js clip N   one trailer clip (0 to 6), in dist/trailer; tools/trailer.sh joins them
+//   node tools/store.js clip N   one trailer clip (0 to 7), in dist/trailer; tools/trailer.sh joins them
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), out = (...p) => { const f = path.join(root, ...p); fs.mkdirSync(path.dirname(f), { recursive: true }); return f; };
 const server = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.webp': 'image/webp' }[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); });
@@ -9,15 +9,15 @@ const server = http.createServer((q, r) => { const f = path.join(root, q.url ===
 // Runs in the page: a save with everything open, and battles that look the way a good run looks.
 const setup = () => {
   const S = MM.save.S, all = o => Object.fromEntries(Object.keys(o).map(k => [k, 1]));
-  Object.assign(S, { gems: 640, rk: 4, seen: all(MM.FORMS), mons: all(MM.MONS), relics: all(MM.RELICS), scenes: all(MM.SCENES), pals: { wren: 24, bram: 8, tessa: 11, iggy: 4 }, talks: { wren: 1, bram: 1 }, ups: Object.fromEntries(MM.UPS.map(u => [u.id, 1])) });
+  Object.assign(S, { gems: 640, rk: 4, gen: Object.fromEntries(Object.keys(MM.GENS).map((g, i) => [g, 1 + i % 4])), team: ['sunshangxiang', 'zhaoyun', 'guanyu', 'zhouyu', 'diaochan', 'zhugeliang'], lead: 'guanyu', first: 'guanyu', scr: 24, due: { SSR: 4, UR: 38 }, news: {}, mons: all(MM.MONS), relics: all(MM.RELICS), scenes: all(MM.SCENES), pals: { wren: 24, bram: 8, tessa: 11, iggy: 4 }, talks: { wren: 1, bram: 1 }, ups: Object.fromEntries(MM.UPS.map(u => [u.id, 1])) });
   S.stats.runs = 9; S.ach = Object.fromEntries(MM.ACH.map(a => [a.id, 1])); for (let i = 0; i < 5; i++) for (let d = 0; d < 3 - (i > 1); d++) S.clears[i + '-' + d] = 1;
-  for (const k of ['gift', 'spin', 'hold', 'nudge', 'feed', 'fight', 'ult', 'fuse', 'move', 'pal', 'rush', 'twist', 'marks']) S.tips[k] = 1; S.last.stage = 5;
+  for (const k of ['gift', 'spin', 'hold', 'nudge', 'feed', 'fight', 'ult', 'fuse', 'move', 'pal', 'rush', 'twist', 'marks', 'glow']) S.tips[k] = 1; S.last.stage = 5;
   globalThis.fieldRun = (stage, wave, pal, team, shades, bench = []) => {
-    MM.app.begin({ stage, diff: 1, load: 0, pal, plv: 2, ups: {}, seed: 'store', omens: false }); const r = MM.app.run, C = MM.core; r.wave = wave; r.coins = 148; r.phase = 'prep'; r.dry = 2; r.table = Math.max(0, team.filter(Boolean).length - 4); r.hunter.lv = 7; r.stats.spins = 30; r.spins = 1; r.nudges = 3;
-    team.forEach((f, i) => { if (f) { const u = C.newUnit(r, f); u.lv = 3; u.pw = MM.FORMS[f].star > 2 ? [['storm', 'titan'], ['blaze'], ['leader', 'frozen'], ['double']][i % 4] : []; r.board[i] = u; } }); bench.forEach((f, i) => { r.bench[i] = C.newUnit(r, f); }); r.shades = shades.map(k => ({ k, lv: 2 })); r.marks = { gild: 5, echo: 4, star: 3, spark: 3 }; r.twist = null; C.fillReels ? C.fillReels(r) : 0; r._m = null; delete r.rs0; MM.app.refresh();
+    MM.app.begin({ stage, diff: 1, pal, plv: 2, ups: {}, seed: 'store', omens: false, lead: null }); const r = MM.app.run, C = MM.core; r.wave = wave; r.coins = 148; r.phase = 'prep'; r.dry = 2; r.table = Math.max(0, team.filter(Boolean).length - 4); r.hunter.lv = 7; r.stats.spins = 30; r.spins = 1; r.nudges = 3;
+    team.forEach((f, i) => { if (f) { const u = C.newUnit(r, f); u.en = 60 + i * 5; u.lv = 3; u.pw = MM.FORMS[f].star > 2 ? [['storm', 'titan'], ['blaze'], ['leader', 'frozen'], ['double']][i % 4] : []; r.board[i] = u; } }); bench.forEach((f, i) => { r.bench[i] = C.newUnit(r, f); }); r.shades = shades.map(k => ({ k, lv: 2 })); r.marks = { gild: 5, echo: 4, star: 3, spark: 3 }; r.twist = null; C.fillReels ? C.fillReels(r) : 0; r._m = null; delete r.rs0; MM.app.refresh();
   };
 };
-const TEAM = ['guard_cleric', 'breakerA3', null, 'guardA3', 'archer_pyro', 'pyro_cleric', 'sunEmpress', 'frostA3'];
+const TEAM = ['zhaoyun2', 'guanyu3', 'zhaoyun3', null, 'sunshangxiang3', 'zhugeliang2', 'zhouyu3', 'diaochan3'];
 const start = p => p.evaluate(() => document.querySelector('[data-b=fight]').click());
 
 const ART = [ // name, width, height, layout
@@ -31,25 +31,27 @@ const compose = ([w, h, how]) => {
   if (how === 'mark') return title(w / 2, h / 2, w * .2);
   const s = Math.max(w / 900, h / (w > h ? 520 : 640)), W = w / s, H = h / s, L = 200 - W / 2, top = -(H * (w > h ? .56 : .5)) ; g.setTransform(s, 0, 0, s, -L * s, -top * s); A.scene(g, MM.STAGES[how === 'hero' ? 5 : 0], L, top, 200 + W / 2, top + H); g.setTransform(1, 0, 0, 1, 0, 0);
   const dim = g.createRadialGradient(w / 2, h * .5, h * .2, w / 2, h * .5, Math.max(w, h) * .75); dim.addColorStop(0, 'rgba(6,8,30,.12)'); dim.addColorStop(1, 'rgba(6,8,30,.72)'); g.fillStyle = dim; g.fillRect(0, 0, w, h);
-  if (how === 'logo') { pic('pal', 'wren', w * .1, h * .6, h * .74); pic('pal', 'clunk', w * .9, h * .58, h * .72); return title(w * .5, h * .5, w * .15); }
-  if (how === 'hero') { const x = f => w * f, z = h * .5; pic('shade', 'king', x(.5), h * .4, h * .86, .95); [['pal', 'bram', .1, .74, .9], ['pal', 'tessa', .2, .66, .85], ['pal', 'wren', .305, .72, .95], ['hero', 'you4', .5, .72, 1.2], ['pal', 'clunk', .665, .7, .95], ['pal', 'iggy', .78, .72, .85], ['pal', 'linnea', .885, .67, .85]].forEach(([k, id, a, b, q]) => pic(k, id, x(a), h * b, z * q)); return; }
-  if (how === 'wide') { const z = h * .42; pic('shade', 'king', w * .5, h * .5, h * .74, .92); pic('mon', 'dragon', w * .885, h * .36, z * 1.02); pic('shade', 'knight', w * .115, h * .4, z * .82, .95); [['pal', 'tessa', .1, .78, .8], ['pal', 'wren', .27, .76, .92], ['hero', 'you4', .5, .73, 1.16], ['pal', 'clunk', .73, .75, .92], ['pal', 'iggy', .9, .78, .8]].forEach(([k, id, a, b, q]) => pic(k, id, w * a, h * b, z * q)); title(w / 2, h * .19, Math.min(w * .125, h * .3)); return; }
-  const z = w * .4; pic('shade', 'king', w * .5, h * .47, Math.min(w * .82, h * .6), .92); const y = h - z * .52; if (h > w) { pic('pal', 'tessa', w * .16, y - z * .78, z * .72); pic('pal', 'iggy', w * .85, y - z * .78, z * .72); } pic('pal', 'wren', w * .17, y, z * .9); pic('pal', 'clunk', w * .84, y, z * .88); pic('hero', 'you4', w * .5, y - z * .03, z * 1.1); title(w / 2, h * .14, w * .19);
+  if (how === 'logo') { pic('hero', 'guanyu', w * .11, h * .56, h * .95); pic('hero', 'zhugeliang', w * .89, h * .56, h * .95); return title(w * .5, h * .5, w * .15); }
+  if (how === 'hero') { const x = f => w * f, z = h * .5; pic('shade', 'king', x(.5), h * .4, h * .86, .95); [['hero', 'sunshangxiang', .1, .74, 1], ['hero', 'zhouyu', .205, .66, .95], ['hero', 'zhaoyun', .32, .72, 1.1], ['hero', 'guanyu', .5, .7, 1.4], ['hero', 'lubu', .675, .71, 1.15], ['hero', 'zhugeliang', .79, .67, .95], ['hero', 'diaochan', .895, .74, 1]].forEach(([k, id, a, b, q]) => pic(k, id, x(a), h * b, z * q)); return; }
+  if (how === 'wide') { const z = h * .42; pic('shade', 'king', w * .5, h * .5, h * .74, .92); pic('mon', 'dragon', w * .885, h * .36, z * 1.02); pic('shade', 'knight', w * .115, h * .4, z * .82, .95); [['hero', 'sunshangxiang', .1, .76, .95], ['hero', 'zhugeliang', .9, .76, .95], ['hero', 'zhaoyun', .28, .74, 1.12], ['hero', 'lubu', .72, .74, 1.12], ['hero', 'guanyu', .5, .7, 1.42]].forEach(([k, id, a, b, q]) => pic(k, id, w * a, h * b, z * q)); title(w / 2, h * .19, Math.min(w * .125, h * .3)); return; }
+  const z = w * .4; pic('shade', 'king', w * .5, h * .47, Math.min(w * .82, h * .6), .92); const y = h - z * .52; if (h > w) { pic('hero', 'sunshangxiang', w * .16, y - z * .8, z * .85); pic('hero', 'zhugeliang', w * .85, y - z * .8, z * .85); } pic('hero', 'zhaoyun', w * .18, y, z); pic('hero', 'lubu', w * .82, y, z); pic('hero', 'guanyu', w * .5, y - z * .1, z * 1.35); title(w / 2, h * .14, w * .19);
 };
 
 const SHOTS = [
   ['1-battle', async p => { await p.evaluate(t => fieldRun(4, 12, 'wren', t, ['knight', 'hound', 'drummer']), TEAM); await start(p); await p.waitForTimeout(6500); await p.evaluate(() => { MM.app.run.pw = 100; document.querySelector('#pal').click(); }); await p.waitForTimeout(300); }],
-  ['2-spin', async p => { await p.evaluate(t => { fieldRun(0, 5, 'bram', t, ['goblin'], ['archer', 'pyroA2']); globalThis.forceSpin('archer'); }, ['guardA2', null, null, null, 'archerA2', 'frostB2', null, null]); await p.click('#spin'); await p.waitForTimeout(1500); }],
+  ['2-spin', async p => { await p.evaluate(t => { fieldRun(0, 5, 'bram', t, ['goblin'], ['zhouyu', 'diaochan2']); globalThis.forceSpin('archer'); }, ['zhaoyun2', null, 'guanyu2', null, 'sunshangxiang2', 'zhugeliang2', null, null]); await p.click('#spin'); await p.waitForTimeout(1500); }],
   ['3-merge', async p => {
-    await p.evaluate(() => { fieldRun(1, 6, 'iggy', ['guardA3', null, 'breakerA2', null, 'archerA2', 'pyroB3', null, 'frostA2'], ['goblin'], ['archer', 'archer']); const r = MM.app.run; r.board[4].xp = 3; r.twist = 'swarm'; MM.app.refresh(); });
+    await p.evaluate(() => { fieldRun(1, 6, 'iggy', ['zhaoyun3', null, 'guanyu2', null, 'sunshangxiang2', 'zhouyu3', null, 'zhugeliang2'], ['goblin'], ['sunshangxiang', 'sunshangxiang']); const r = MM.app.run; r.board[4].xp = 3; r.twist = 'swarm'; MM.app.refresh(); });
     const q = await p.evaluate(() => [['bench', 0], ['board', 4]].map(([z, i]) => MM.draw.toPage(...MM.draw.slotXY({ z, i })))); await p.mouse.move(...q[0]); await p.mouse.down(); await p.mouse.move(...q[1], { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(1250); }],
-  ['4-spell', async p => { await p.evaluate(t => fieldRun(3, 13, 'odile', t, ['knight', 'hound']), TEAM); await start(p); await p.waitForTimeout(6000); await p.evaluate(() => { const B = MM.app.B; MM.battle.cast(B, { lines: [{ sym: 'pyro' }, { sym: 'breaker' }], sparks: 3 }); MM.app.run.rushN = 2; MM.app.refresh(); }); await p.waitForTimeout(230); }],
+  ['4-ultimate', async p => { await p.evaluate(t => fieldRun(3, 13, 'odile', t, ['knight', 'hound']), TEAM); await start(p); await p.waitForTimeout(5500); await p.evaluate(() => { const B = MM.app.B, u = B.units.find(x => x.f === 'guanyu3'); u.en = 100; u.dead = false; const [x, y] = MM.draw.toPage(u.x, u.y - 30); globalThis.__at = [x, y]; }); await p.mouse.click(...await p.evaluate(() => __at)); await p.waitForTimeout(430); }],
   ['5-doors', async p => { await p.evaluate(t => { fieldRun(2, 7, 'tessa', t, ['knight']); const r = MM.app.run; r.phase = 'reward'; r.offer = null; r.picks = 0; r.doors = ['hollow', 'gym', 'odd']; MM.ui.next(); }, TEAM); await p.waitForTimeout(500); }],
   ['6-boss', async p => { await p.evaluate(t => { fieldRun(5, 15, 'linnea', t, ['knight', 'dragon', 'shaman']); MM.app.run.hunter.lv = 12; }, TEAM); await start(p); await p.waitForTimeout(7000); await p.evaluate(() => { MM.app.run.ult = 100; }); await p.waitForTimeout(300); }],
   ['7-city', async p => { await p.click('[data-m=play]'); await p.waitForTimeout(500); }],
   ['8-story', async p => { await p.evaluate(() => MM.ui.scene(MM.SCENES.g1_boss, () => {})); await p.waitForTimeout(200); await p.click('[data-a=next]'); await p.waitForTimeout(350); }],
   ['9-crew', async p => { await p.click('[data-m=crew]'); await p.waitForTimeout(400); }],
-  ['10-fusion', async p => { await p.click('[data-m=book]'); await p.click('#sheet [data-v=fuse]'); await p.waitForTimeout(400); }],
+  ['10-heroes', async p => { await p.click('[data-m=heroes]'); await p.waitForTimeout(900); }],
+  ['11-summon', async p => { await p.evaluate(() => { MM.save.S.wish = 'lubu'; }); await p.click('[data-m=summon]'); await p.waitForTimeout(900); }],
+  ['12-hero', async p => { await p.evaluate(() => MM.ui.hero('zhugeliang')); await p.waitForTimeout(900); }],
 ];
 // Loads the reels with one rune, so a picture of a winning spin does not need luck.
 const force = () => { globalThis.forceSpin = k => { const r = MM.app.run; for (const x in r.deck) r.deck[x] = 1; r.deck[k] = 14; r.gratis = true; MM.app.refresh(); }; };

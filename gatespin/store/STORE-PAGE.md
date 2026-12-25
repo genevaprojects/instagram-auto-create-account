@@ -4,10 +4,10 @@
 Gatespin
 
 ## One line (itch.io "short description", under 120 characters)
-Spin a broken rune machine to summon heroes, fuse them, and take back a city one gate at a time.
+Spin to summon the legends of the Three Kingdoms, merge them, and let their ultimates loose on a city of gates.
 
 ## Steam short description (under 300 characters)
-A roguelike auto battler where a talking slot machine picks your army and you bend its luck. Merge heroes for random powers, spin mid-fight to cast spells, and raise fallen monsters as shades. Six gates, 61 relics, two endings.
+A roguelike auto battler where a talking slot machine picks your army and you bend its luck. Call 24 legends of the Three Kingdoms, merge them, fire their ultimates mid-fight, and raise fallen monsters as shades. Six gates, two endings.
 
 ## Full description
 **You are the lowest ranked hunter in Vesper City. Your weapon is a rune machine called Clunk. It has opinions.**
@@ -15,19 +15,22 @@ A roguelike auto battler where a talking slot machine picks your army and you be
 Eleven years ago the gates opened and people went missing behind them. The Guild gave you the worst machine in the cellar and the easiest gate on the map. Nobody expected you to come back with someone.
 
 **Bend your luck**
-Match three runes to summon a hero. Hold the runes you want, look at what comes next and pull a reel down one step. Empty spins charge a free summon, and winning three times in a row makes the next spin free.
+The runes are the faces of your team. Match three to call that hero. Hold the runes you want, look at what comes next and pull a reel down one step. Empty spins charge a free summon, and winning three times in a row makes the next spin free.
+
+**Legends of the Three Kingdoms**
+Guan Yu, Lu Bu, Zhuge Liang, Diaochan and 20 more, in four rarities from R to UR. Each has a painted card, three stars of skills and an ultimate with its own scene. Build a team of six, wake kingdom bonuses, and bring sworn friends together for an oath.
+
+**Tap what glows**
+Heroes fill with energy as they fight. Tap a glowing one and it fills the screen: a dragon blade across the whole field, a storm of ice, a sea of fire. A line on the reels in the middle of a fight calls that ultimate at once.
 
 **Every merge is a roll of the dice**
-Merge heroes to raise their stars. Any merge can turn out Great, Perfect or a Wonder, and strong heroes roll random powers: call lightning, strike twice, grow into a giant. Do not like the roll? Roll it again.
+Drag a hero onto its double. Two merges make 2 stars, four more make 3. Any merge can turn out Great, Perfect or a Wonder, and strong heroes roll random powers. Do not like the roll? Roll it again.
 
-**Spin in the middle of the fight**
-Kills charge free Rush spins. A line in a fight summons its hero and casts a spell on the whole field: a volley, a quake, a firestorm, a deep freeze. Three lines at once and the street goes quiet.
+**Summon with what you earn**
+Every run pays scrolls. Open them in the summon hall, ten at a time. The chances are on the screen, an SSR or better comes within 10 and a UR within 60, and you can wish for a favourite. Scrolls are never sold for money.
 
 **No two runs alike**
 Each run starts with an omen that bends the rules. Mark your runes with gold, echoes and stars. Find relics that add new winning lines, make monsters explode or turn curses into wilds, and pairs of relics that wake something up together. Most waves bring a twist of their own.
-
-**Fuse, and break the game**
-Six classes grow along two paths each. Fuse two 2 star heroes from different classes to make one of 15 new ones: a knight that fires siege bolts, a phoenix priest who heals with fire, an oracle who chills whole crowds.
 
 **Fight beside a partner**
 A courier who counts arrows. A night bus driver who leaves nobody behind. A firework maker with a plan. Seven partners, each with a power that turns a bad wave around, and a story that opens up as you run together.
@@ -40,8 +43,8 @@ Between waves, pick a quiet street, a hard fight for a relic, or a strange door 
 
 **What is in the game**
 - 6 gates, each with its own rule and boss, at 3 lengths, plus an endless mode
-- 48 heroes, 15 fusions, 61 relics with 12 hidden pairs, 16 skills
-- 12 random hero powers, 14 omens, 7 kinds of marked rune, 8 wave twists, 8 battle spells
+- 24 heroes with 24 ultimates, 4 kingdoms, 13 oaths, 61 relics with 12 hidden pairs, 16 skills
+- 12 random hero powers, 14 omens, 7 kinds of marked rune, 8 wave twists
 - 10 Depths for hunters who want it harder, and a new relic in the pool after each of your first runs
 - 7 partners and 14 story events
 - A full story in 6 chapters with 2 endings
@@ -50,7 +53,7 @@ Between waves, pick a quiet street, a hard fight for a relic, or a strange door 
 - Plays with mouse, touch or keyboard, works offline
 - No adverts, no accounts, nothing to buy inside the game
 
-*The machine only spins with coins earned in the run. There is no gambling and no real money in Gatespin.*
+*The machine only spins with coins earned in the run, and scrolls are only earned by playing. There is no gambling and no real money in Gatespin.*
 
 ## Tags
 itch.io genre: Strategy. Tags: roguelike, auto-battler, deck-building, tower-defense, slot-machine, singleplayer, fantasy, story-rich, cute, 2d
@@ -60,7 +63,7 @@ Steam: Roguelike Deckbuilder, Auto Battler, Tower Defense, Roguelite, Strategy, 
 The code, drawings, story, music and sound of Gatespin were made with the help of AI (Claude by Anthropic, and Higgsfield for the painted characters) and directed and published by a person. Nothing is generated by AI while you play.
 
 ## Content notes
-Cartoon fantasy fighting without blood. A slot machine is used as a game piece, with no betting and no real money.
+Cartoon fantasy fighting without blood. A slot machine is used as a game piece, and heroes are found by random summons that cost only scrolls earned by playing. No betting and no real money. Say yes if a store or rating form asks about random items, and explain that they cannot be bought.
 
 ## Smallest computer it needs
 Windows 10, macOS 13 or a current 64 bit Linux. 4 GB memory, 500 MB of disk, any graphics chip made in the last ten years. (An estimate: tested here on Linux only.)
