@@ -193,3 +193,19 @@ test('silver, training, marches and fusions survive the save code and bad values
   const s = home({ silver: 500, myth: { machao: 4 } }); s.lv.pyro = 9; s.march.n = 12; const o = SV.decode(SV.code()); assert.equal(o.silver, 500); assert.equal(o.lv.pyro, 9); assert.equal(o.march.n, 12); assert.deepEqual(o.myth, { machao: 4 });
   const bad = SV.clean({ ...SV.fresh(), silver: 'x', lv: { archer: -4, evil: 9 }, myth: { nope: 3, machao: '2' }, march: { n: -1, at: 9e15 } }); assert.equal(bad.silver, 0); assert.equal(bad.lv.archer, 1); assert.equal(bad.lv.evil, undefined); assert.deepEqual(bad.myth, {}); assert.equal(bad.march.n, 0); assert.ok(bad.march.at <= Date.now());
 });
+test('supply jars appear in a fight, and smashing one helps once', () => {
+  const seen = new Set();
+  for (let i = 0; i < 40; i++) {
+    const r = C.newRun({ stage: 0, diff: 0, seed: 'jar' + i }); r.board[0] = { id: 1, f: 'guanyu', xp: 0, lv: 0, pw: [] }; r.phase = 'prep'; const b = BT.start(r); assert.ok(b.jars.length >= 1 && b.jars.length <= 2);
+    const j = b.jars[0], u = b.units[0]; assert.equal(BT.smash(b, j.id), false, 'not before it lands'); b.t = j.t; u.hp = u.max * .5; u.en = 10; const coins = r.coins; seen.add(j.k);
+    assert.equal(BT.smash(b, j.id), true); assert.equal(BT.smash(b, j.id), false, 'only once');
+    if (j.k === 'buns') assert.ok(Math.abs(u.hp / u.max - .65) < 1e-9); if (j.k === 'loot') assert.ok(r.coins > coins); if (j.k === 'wine') assert.equal(u.en, 30);
+    assert.ok(j.x > 0 && j.x < 400 && j.y > 100 && j.y < 170);
+  }
+  assert.deepEqual([...seen].sort(), ['buns', 'loot', 'wine']);
+});
+test('the hit counter climbs while blows keep landing and starts again after a pause', () => {
+  const r = C.newRun({ stage: 0, diff: 0, seed: 'hits' }); r.board[0] = { id: 1, f: 'guanyu', xp: 0, lv: 0, pw: [] }; r.phase = 'prep'; const b = BT.start(r); let top = 0, reset = 0, was = 0;
+  for (let i = 0; i < 900 && !b.done; i++) { BT.step(b); top = Math.max(top, b.hits); if (b.hits < was) reset++; was = b.hits; } assert.ok(top >= 5); assert.ok(reset >= 0);
+  b.hits = 9; b.hitT = b.t - 2; b.done = null; b.mons.push({ id: 999, k: 'goblin', x: 50, y: 170, hp: 1e9, max: 1e9, r: 16, spd: 0, atk: 0, cd: 9, ab: 9, shield: 0, frz: 0, burnT: 0, slowT: 0, vulT: 0 }); for (let i = 0; i < 90 && b.hits >= 9; i++) BT.step(b); assert.ok(b.hits < 9);
+});

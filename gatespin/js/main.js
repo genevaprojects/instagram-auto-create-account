@@ -107,11 +107,13 @@ addEventListener('pointerdown', skipCut, true);
 function ultCut(f) {
   const G = GENS[f.g], t = performance.now(), top = G.rar === 'UR' || G.rar === 'SSR', gap = f.by === 'tap' ? 2500 : 6500;
   if (S().set.cuts && !calm() && t > cutLast + gap && !U.isOpen()) { cutLast = t; bigCut({ gen: f.g, zh: G.zh, small: G.name, name: G.ult.name, col: RAR[G.rar].col, full: top }); au.play(top ? 'fuse' : 'great'); return true; }
-  if (t > stripFree) { stripFree = t + 900; D.strip(f.g, G.ult.name, G.name); } else D.text(f.x, f.y - 70, G.ult.name, RAR[G.rar].col, 17, 1.1); return false;
+  if (t > stripFree) { stripFree = t + 900; D.strip(f.g, G.ult.name, G.name); } else { const [x, y] = D.P(f.x, f.y); D.text(x, y - 90, G.ult.name, RAR[G.rar].col, 17, 1.1); } return false;
 }
 // Sends effects to the screen. What belongs to a big picture waits until it has gone by.
 function send(list) { for (const f of list) { if (held.length || performance.now() < cutEnd) { held.push(f); continue; } if (f.t === 'cut' && ultCut(f)) { held.push({ ...f, shown: 1 }); continue; } fx1(f); } }
-function fx1(f) { D.fx(f); if (f.t === 'die' && f.r > 30) slow = .55; if (f.t === 'cut') { slow = Math.max(slow, .16); if (tip?.id === 'glow') hideTip(['glow']); } }
+// A blow that matters stops the world for a blink, the way the old arcade games did.
+let stop = 0, stopFree = 0; const freeze = (s, gap = 0) => { if (calm() || clock < stopFree) return; stop = Math.max(stop, s); stopFree = clock + gap; };
+function fx1(f) { D.fx(f); if (f.t === 'die') { if (f.r > 30) { slow = .8; freeze(.16); D.slam('K.O.', 104, 1.5); } else if (f.r > 20) freeze(.07, .3); } if (f.t === 'num' && f.crit) freeze(.035, .5); if (f.t === 'ult' || f.t === 'cut') freeze(.08, .2); if (f.t === 'cut') { slow = Math.max(slow, .16); if (tip?.id === 'glow') hideTip(['glow']); } }
 function flush() { const l = held; held = []; if (l[0]?.shown) fx1(l.shift()); send(l); }
 
 function refresh() { if (view !== 'game' || !run) return; if (!spinning) { drawMachine(); } drawControls(); drawHud(); drawCard(); drawOver(); tips(); }
@@ -136,7 +138,7 @@ function drain() {
     if (e.ev === 'power') { const { id, k } = e.data; D.roll(id, k, () => U.toast(`<b>${POWERS[k].name}</b>${POWERS[k].desc}`, 'gold', 2800)); }
     if (e.ev === 'beat' && e.data === 'lubu') grant('lububeat');
     if (e.ev === 'star3') { const u = [...run.board, ...run.bench].find(x => x?.id === e.data), G = u && GENS[FORMS[u.f].gen]; if (G && S().set.cuts && !calm()) { bigCut({ gen: G.id, zh: G.zh, small: '3 stars', name: G.name, col: RAR[G.rar].col, full: true }); cutLast = performance.now(); } }
-    if (e.ev === 'oath') { const o = OATHS.find(x => x.id === e.data); au.play('fuse'); D.confetti(60); setTimeout(() => D.banner(o.name, o.text, 1), 350); U.toast(`<div class="sworn">${o.who.map(g => A.img('face', g, 54)).join('')}</div><b>${o.name}</b>${o.text}`, 'gold', 3600); A.paint($('#toasts')); }
+    if (e.ev === 'oath') { const o = OATHS.find(x => x.id === e.data); au.play('fuse'); D.confetti(60); U.toast(`<div class="sworn">${o.who.map(g => A.img('face', g, 54)).join('')}</div><b>${o.name}</b>${o.text}`, 'gold', 3600); A.paint($('#toasts')); }
     if (e.ev === 'duo') { const d = DUOS.find(x => x.id === e.data); au.play('fuse'); D.confetti(50); setTimeout(() => D.banner(d.name, d.desc, 1), 500); U.toast(`<b>Pair complete: ${d.name}</b>${d.desc}`, 'gold', 3600); }
   }
   if (s.stats.kills >= 500) grant('kill500'); if (s.stats.kills >= 5000) grant('kill5000');
@@ -236,15 +238,16 @@ function doFeed(a, b, quiet) {
 }
 function feedAll() { let n = 0, f; hideTip(['feed']); while ((f = feedables()).length && n++ < 20) if (!doFeed(f[0][0], f[0][1], 1)) break; act(); }
 
+const crack = id => { if (!BT.smash(B, id)) return; hideTip(['jar']); send(B.fx.splice(0)); drawHud(); refresh(); };
 const cv = $('#cv'); D.attach(cv); let down = null;
-cv.addEventListener('pointerdown', e => { if (U.isOpen() || !run || e.button) return; const [x, y] = D.toField(e.clientX, e.clientY), p = D.hit(x, y); down = { p, x: e.clientX, y: e.clientY, id: e.pointerId }; ui.kbd = null; try { cv.setPointerCapture(e.pointerId); } catch { /* fine without */ } });
+cv.addEventListener('pointerdown', e => { if (U.isOpen() || !run || e.button) return; const [x, y] = D.toField(e.clientX, e.clientY), j = !ending && !userPause && D.jar(B, x, y); if (j) return crack(j.id); const p = D.hit(x, y); down = { p, x: e.clientX, y: e.clientY, id: e.pointerId }; ui.kbd = null; try { cv.setPointerCapture(e.pointerId); } catch { /* fine without */ } });
 cv.addEventListener('pointermove', e => { if (!down || e.pointerId !== down.id) return; const [x, y] = D.toField(e.clientX, e.clientY); if (!ui.drag && down.p && C.at(run, down.p) && !D.hide.has(C.at(run, down.p).id) && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) { ui.drag = { p: down.p, x, y }; ui.sel = null; drawCard(); drawOver(); } if (ui.drag) { ui.drag.x = x; ui.drag.y = y; ui.over = D.hit(x, y); } });
 const release = (e, ok) => { if (!down || e.pointerId !== down.id) return; const d = ui.drag, p = down.p; down = null; ui.drag = null; const o = ui.over; ui.over = null; if (!ok) return refresh(); if (d) { if (o && !same(o, d.p)) drop(d.p, o); else refresh(); } else tap(p); };
 cv.addEventListener('pointerup', e => release(e, true)); cv.addEventListener('pointercancel', e => release(e, false));
 // The field can be played from the keyboard too: arrows move, Enter picks up and drops.
 cv.tabIndex = 0; cv.setAttribute('role', 'application'); cv.setAttribute('aria-label', 'Heroes on the field. Use the arrow keys to move and Enter to pick up or drop.');
 cv.addEventListener('blur', () => { ui.kbd = null; });
-cv.addEventListener('keydown', e => { const k = ui.kbd || { z: 'board', i: 0 }; let { z, i } = k; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(k); return; } const m = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -4, ArrowDown: 4 }[e.key]; if (!m) return; e.preventDefault(); if (z === 'board') { if (Math.abs(m) === 1) i = (i & 4) + ((i & 3) + m + 4) % 4; else if (i + m > 7) { z = 'bench'; i -= 4; } else i = Math.max(i & 3, i + m); } else if (Math.abs(m) === 1) i = (i + m + 5) % 5; else if (m < 0) { z = 'board'; i = 4 + Math.min(3, i); } ui.kbd = { z, i }; const u = C.at(run, ui.kbd); $('#card').setAttribute('aria-label', u ? FORMS[u.f].name : 'Empty place'); });
+cv.addEventListener('keydown', e => { const k = ui.kbd || { z: 'board', i: 0 }; let { z, i } = k; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(k); return; } const m = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -4, ArrowDown: 4 }[e.key]; if (!m) return; e.preventDefault(); if (z === 'board') { if (m === 1) i &= 3; else if (m === -1) i |= 4; else if (m < 0) { if (i & 3) i--; } else if ((i & 3) === 3) { z = 'bench'; i = i > 3 ? 0 : 2; } else i++; } else if (Math.abs(m) === 1) i = (i + m + 5) % 5; else if (m < 0) { z = 'board'; i = i < 2 ? 7 : 3; } ui.kbd = { z, i }; const u = C.at(run, ui.kbd); $('#card').setAttribute('aria-label', u ? FORMS[u.f].name : 'Empty place'); });
 
 // ---------- battle ----------
 function fight() {
@@ -289,6 +292,7 @@ function finish() {
 function loop(ts) {
   requestAnimationFrame(loop); const dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts; if (view === 'home' && !U.isOpen() && !document.hidden) MM.road.frame(dt, calm()); if (view !== 'game' || !run) return; clock += dt;
   if (held.length && ts >= cutEnd) flush();
+  if (stop > 0) { stop -= dt; D.calm = calm(); D.frame(run, B, ui, 0, clock); return; }
   if (B && !ending && !U.isOpen() && !userPause && !held.length && ts >= cutEnd && !document.hidden) {
     const sp = S().set.speed * (slow > 0 ? .22 : 1); if (slow > 0) slow -= dt; acc += dt * sp; const c0 = run.coins, h0 = run.hp;
     while (acc >= BT.DT && !B.done) { acc -= BT.DT; BT.step(B); if (B.fx.length) { send(B.fx.splice(0)); if (held.length) { acc = 0; break; } } }
@@ -299,7 +303,8 @@ function loop(ts) {
 
 // ---------- tips: one at a time, each shown once ----------
 const TIPS = [
-  { id: 'glow', when: () => !!B && B.units.some(u => !u.dead && u.en >= 100), at: () => { const u = B.units.find(u => !u.dead && u.en >= 100); return D.toPage(u.x, u.y - 96); }, text: 'A glowing hero is full of energy. Tap it for its ultimate. Anything that glows in a fight can be tapped.' },
+  { id: 'jar', when: () => !!B && B.jars.some(j => B.t > j.t + .4), at: () => { const j = B.jars.find(j => B.t > j.t + .4); if (!j) return null; const [x, y] = D.P(j.x, j.y); return D.toPage(x, y - 34); }, text: 'A supply jar. Tap it to smash it: buns heal your heroes, a chest pays coins, wine fills their energy.' },
+  { id: 'glow', when: () => !!B && B.units.some(u => !u.dead && u.en >= 100), at: () => { const u = B.units.find(u => !u.dead && u.en >= 100); const [x, y] = D.P(u.x, u.y); return D.toPage(x, y - 92); }, text: 'A glowing hero is full of energy. Tap it for its ultimate. Anything that glows in a fight can be tapped.' },
   { id: 'pal', when: () => !!B && run.pal && run.pw >= 100, at: () => $('#pal'), text: 'Your companion is ready. Tap their portrait to use their power.' },
   { id: 'gift', when: () => !B && C.giftReady(run) && run.fights === 0 && C.fielded(run) < 2, at: () => $('#gift'), get text() { return `${GENS[FORMS[C.units(run)[0]?.f]?.gen]?.name || 'Your leader'} is ready. Your next hero is free too. Tap here and pick one.`; } },
   { id: 'spin', when: () => !B && run.spins === 0 && !C.giftReady(run) && C.fielded(run), at: () => $('#spin'), text: 'Now spin. Three equal faces in a row, column or diagonal call that hero.' },
@@ -402,7 +407,7 @@ $('#game').addEventListener('click', e => {
 });
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || view !== 'game' || U.isOpen() || /TEXTAREA|INPUT/.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (k === 'm') return DO.road();
-  if (k === 's') $('#spin').click(); else if (k === 'f') mach.querySelector('.start')?.click(); else if (k === 'd') overdrive(); else if (k === 'a') partner(); else if (k === 'x') mach.querySelector('[data-b=speed]')?.click(); else if (k === 'p' || k === 'escape') DO.pause(); else if ('qwe'.includes(k)) peeks['qwe'.indexOf(k)].click(); else if (k >= '1' && k <= '9') cells[k - 1].click();
+  if (k === 's') $('#spin').click(); else if (k === 'f') mach.querySelector('.start')?.click(); else if (k === 'd') overdrive(); else if (k === 'a') partner(); else if (k === 'g') { const j = B && !ending && !userPause && B.jars.find(j => B.t >= j.t); if (j) crack(j.id); } else if (k === 'x') mach.querySelector('[data-b=speed]')?.click(); else if (k === 'p' || k === 'escape') DO.pause(); else if ('qwe'.includes(k)) peeks['qwe'.indexOf(k)].click(); else if (k >= '1' && k <= '9') cells[k - 1].click();
 });
 addEventListener('pointerdown', () => au.boot(), { passive: true });
 const fit = () => { if (view === 'game') { D.resize(); if (tip) { const a = tip.at(); if (a) placeTip(a); } } else poster(); };

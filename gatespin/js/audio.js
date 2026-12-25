@@ -47,6 +47,7 @@ const P = {
   slash: () => { if (!lim('s', 90)) { noise(0, .09, .2, 3600, 1.4); tone(1300, 0, .06, 'sawtooth', .05, 500); } }, level: () => [0, 7, 12].forEach((n, i) => tone(f(19 + n), i * .055, .22, 'triangle', .2)),
   shade: () => { tone(f(-5), 0, .5, 'sawtooth', .12, f(2)); noise(0, .4, .12, 260, .7); }, raise: () => { noise(0, .9, .26, 180, .6); [-12, -5, 0, 7, 12].forEach((n, i) => tone(f(n), i * .12, .8, 'sawtooth', .1, f(n + .3))); },
   ult: () => { noise(0, .6, .42, 500, .5); tone(70, 0, .7, 'sawtooth', .3, 36); [12, 15, 19, 24].forEach((n, i) => tone(f(n), .05 + i * .05, .4, 'square', .1)); }, rank: () => [0, 3, 7, 12, 15, 19, 24].forEach((n, i) => { tone(f(n), i * .1, .7, 'triangle', .22); tone(f(n + 12), i * .1 + .03, .6, 'sine', .14); }),
+  march: () => { for (let i = 0; i < 5; i++) noise(i * .17, .07, .2, 260, .8); [0, 7, 12].forEach((n, i) => tone(f(12 + n), .1 + i * .12, .16, 'square', .09)); },
   bolt: () => { noise(0, .3, .4, 2400, .5); tone(80, .02, .3, 'sawtooth', .2, 40); }, train: () => { noise(0, .8, .35, 420, .6); tone(311, 0, .7, 'square', .09); tone(370, 0, .7, 'square', .09); }, buy: () => { P.coin(); tone(f(19), .1, .2, 'triangle', .2); }, ach: () => [12, 15, 19, 24, 27].forEach((n, i) => tone(f(n), i * .07, .32, 'sine', .22)), no: () => { tone(200, 0, .08, 'square', .1); tone(160, .08, .11, 'square', .1); },
 };
 // A small band: plucked melody on a five note scale, deep bass, drums only during a fight.

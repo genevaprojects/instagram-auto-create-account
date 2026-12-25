@@ -36,7 +36,7 @@ const icon = (n, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}"
 const CAST = ['you', ...Object.keys(MM.PALS), ...Object.keys(MM.FOLK), 'wild', 'coin', 'curse'], ready = {};
 const UI = ['crew', 'ups', 'book', 'awards', 'daily', 'gem', 'heart', 'deck', 'heroes', 'scroll', 'silver', 'chest', 'chestopen', 'march', 'fight'].map(k => 'ui-' + k), ROADS = MM.STAGES.map((_, i) => 'road' + i);
 // The place you are about to enter loads with the main cast, everything else after it.
-const FIRST = [...CAST, ...UI], SETS = ['hall', 'map', ...ROADS, ...MM.STAGES.map(s => 'place-' + s.id)];
+const FIRST = [...CAST, ...UI], SETS = ['hall', 'map', ...ROADS, ...MM.STAGES.map(s => 'place-' + s.id), ...MM.STAGES.map(s => 'stage-' + s.id), ...Object.keys(MM.POSES).map(k => 'act-' + k)], PROPS = ['jar', 'broken', 'buns', 'loot', 'gate'].map(k => 'prop-' + k);
 const PAINTED = [...new Set([...CAST, ...Object.keys(MONS).filter(k => !MONS[k].gen), ...Object.keys(GENS), ...Object.keys(GENS).map(g => 'card-' + g)])];
 // Where the face is on each splash card: middle x and y as a share of the card, for tiles and portraits.
 const FACE = { caocao: [.585, .262], dianwei: [.503, .2], diaochan: [.5, .225], guanyu: [.533, .25], huangzhong: [.443, .255], huatuo: [.587, .25], huaxiong: [.5, .24], liubei: [.527, .3], lubu: [.56, .275], luxun: [.53, .235], pangtong: [.45, .26], simayi: [.537, .24], sunshangxiang: [.443, .27], taishici: [.433, .25], xiahouyuan: [.467, .215], xiaoqiao: [.49, .25], zhangfei: [.497, .215], zhangjiao: [.493, .31], zhaoyun: [.583, .31], zhenji: [.557, .215], zhoutai: [.55, .235], zhouyu: [.48, .31], zhugeliang: [.533, .195], zhurong: [.493, .255],
@@ -50,9 +50,9 @@ const fetchArt = names => Promise.all(names.map(n => new Promise(ok => { const i
   bank.clear(); MM.art.shown?.(); document.querySelectorAll('canvas.spr[data-ok]').forEach(e => { e.getContext('2d').clearRect(0, 0, e.width, e.height); delete e.dataset.ok; }); paint(document);
 });
 // The main cast and the team come first, so the front page looks right early on a slow connection.
-const load = (st, team = []) => { const now = [...FIRST, ...team, ...team.map(g => 'card-' + g), 'place-' + st.id, 'road' + MM.STAGES.indexOf(st), 'slime', 'goblin', 'hound'], first = fetchArt(now); MM.art.rest = first.then(() => fetchArt([...PAINTED, ...SETS].filter(n => !now.includes(n)))); return first; };
+const load = (st, team = []) => { const now = [...FIRST, ...team, ...team.map(g => 'card-' + g), 'road' + MM.STAGES.indexOf(st), 'slime', 'goblin', 'hound', ...PROPS, 'stage-' + st.id, ...['you', ...team, 'slime', 'goblin', 'hound'].map(k => 'act-' + k)], first = fetchArt(now); MM.art.rest = first.then(() => fetchArt([...PAINTED, ...SETS].filter(n => !now.includes(n)))); return first; };
 // Pictures that are needed now, if they have not arrived yet.
-const want = ids => { const l = ids.flatMap(g => [g, 'card-' + g]).filter(n => !ready[n]); return l.length ? fetchArt(l) : Promise.resolve(); };
+const want = ids => { const l = ids.flatMap(g => [g, 'card-' + g, 'act-' + g]).filter(n => !ready[n]); return l.length ? fetchArt(l) : Promise.resolve(); };
 
 // ---- cache ----
 const bank = new Map();
@@ -84,18 +84,29 @@ function sprite(kind, id, px) {
 const img = (kind, id, size, cls = '') => `<canvas class="spr ${cls}" data-k="${kind}" data-i="${id}" width="${size * 2}" height="${size * 2}" style="width:${size}px;height:${size}px" aria-hidden="true"></canvas>`;
 const paint = root => root.querySelectorAll('canvas.spr:not([data-ok])').forEach(e => { e.dataset.ok = 1; e.getContext('2d').drawImage(sprite(e.dataset.k, e.dataset.i, e.width), 0, 0); });
 
+// ---- side view ----
+// An arcade sheet: three poses in a row, all standing on one line. m holds the cell and where the feet are.
+// A tint gives a flat copy for flashes and the fallen, or the blue of a ghost soldier.
+const act = (id, tint) => {
+  const pic = ready['act-' + id], m = MM.POSES[id]; if (!pic || !m) return null; if (!tint) return { pic, m, k: 1 };
+  const key = 'act' + id + tint; let s = bank.get(key); if (!s) { const k = .5; s = document.createElement('canvas'); s.width = pic.width * k; s.height = pic.height * k; const x = s.getContext('2d'); x.drawImage(pic, 0, 0, s.width, s.height); x.globalCompositeOperation = tint === 'shade' ? 'source-atop' : 'source-in'; if (tint === 'shade') { const g = x.createLinearGradient(0, 0, 0, s.height); g.addColorStop(0, 'rgba(96,168,255,.52)'); g.addColorStop(1, 'rgba(30,60,150,.72)'); x.fillStyle = g; } else x.fillStyle = tint; x.fillRect(0, 0, s.width, s.height); bank.set(key, s); }
+  return { pic: s, m, k: .5 };
+};
+
 // ---- places ----
-const FLOOR = { city: .5, harbour: .515, metro: .51, spire: .555, keep: .53, throne: .525 }; // where the floor begins in each painted place, as a share of its height
-// Draws the place behind the fight. Units match the battle field; `top` is how much sky sits above it and `B` how far the floor must reach.
-function scene(ctx, st, L, top, R, B = 312) {
-  c = ctx; const [dark, mid, , hot, glow] = st.pal, H = 34, pic = ready['place-' + st.id];
-  if (pic) { const k = FLOOR[st.id], w = Math.max(R - L, 600, (H - top) / k * pic.width / pic.height), x = (L + R - w) / 2, h = w * pic.height / pic.width, cut = pic.height * k; c.imageSmoothingQuality = 'high'; c.drawImage(pic, 0, cut, pic.width, pic.height - cut, x, H, w, Math.max(h * (1 - k), B - H)); c.drawImage(pic, 0, 0, pic.width, cut, x, H - h * k, w, h * k + .6); }
-  else { const g = c.createLinearGradient(0, top, 0, H); g.addColorStop(0, dark); g.addColorStop(1, mix(mid, hot, .4)); c.fillStyle = g; c.fillRect(L, top, R - L, H - top); const f = c.createLinearGradient(0, H, 0, B); f.addColorStop(0, mix(mid, glow, .2)); f.addColorStop(1, dark); c.fillStyle = f; c.fillRect(L, H, R - L, B - H + 200); }
-  // The fighters stand out against a slightly quieter floor.
-  const g = c.createLinearGradient(0, H, 0, B); g.addColorStop(0, 'rgba(24,10,6,.05)'); g.addColorStop(.45, 'rgba(24,10,6,.26)'); g.addColorStop(1, 'rgba(24,10,6,.4)'); c.fillStyle = g; c.fillRect(L, H, R - L, B - H);
-  c.save(); c.beginPath(); c.rect(L, H, R - L, 400); c.clip(); c.scale(1, .5); light(200, H * 2, 190, glow, .3); c.restore();
-  for (let i = 1; i < 4; i++) { c.beginPath(); c.setLineDash([5, 9]); c.moveTo(200 + (i * 100 - 200) * .8, H + 14); c.lineTo(i * 100, B - 8); c.strokeStyle = 'rgba(255,240,210,.2)'; c.lineWidth = 2; c.stroke(); c.setLineDash([]); }
+const FLOOR = { city: .56, harbour: .6, metro: .645, spire: .735, keep: .75, throne: .555 }; // where the ground begins in each painted stage, as a share of its height
+// Draws the stage behind a fight. Units match the battle field: the ground runs from H down to B, `top` is how much sky sits above, `cam` how far the team has marched.
+// The painting is laid side by side, every second one mirrored, so the road never ends.
+function scene(ctx, st, L, top, R, B, H, cam) {
+  c = ctx; const [dark, mid, , hot, glow] = st.pal, pic = ready['stage-' + st.id];
+  if (pic) {
+    const k = FLOOR[st.id], h = Math.max((H - top) / k, (B - H) / (1 - k) / 2), w = h * pic.width / pic.height, cut = pic.height * k; c.imageSmoothingQuality = 'high';
+    for (let i = Math.floor(cam / w), x = L + i * w - cam; x < R; x += w, i++) { c.save(); c.translate(x, 0); if (i % 2) { c.translate(w, 0); c.scale(-1, 1); } c.drawImage(pic, 0, cut, pic.width, pic.height - cut, 0, H, w + .5, B - H); c.drawImage(pic, 0, 0, pic.width, cut, 0, H - h * k, w + .5, h * k + .6); c.restore(); }
+  }
+  else { const g = c.createLinearGradient(0, top, 0, H); g.addColorStop(0, dark); g.addColorStop(1, mix(mid, hot, .4)); c.fillStyle = g; c.fillRect(L, top, R - L, H - top); const f = c.createLinearGradient(0, H, 0, B); f.addColorStop(0, mix(mid, glow, .2)); f.addColorStop(1, dark); c.fillStyle = f; c.fillRect(L, H, R - L, B - H); }
+  // The fighters stand out against a slightly quieter ground.
+  const g = c.createLinearGradient(0, H - 40, 0, B); g.addColorStop(0, 'rgba(24,10,6,0)'); g.addColorStop(.4, 'rgba(24,10,6,.2)'); g.addColorStop(1, 'rgba(24,10,6,.34)'); c.fillStyle = g; c.fillRect(L, H - 40, R - L, B - H + 40);
 }
 
-MM.art = { sprite, img, paint, load, want, icon, scene, src, has: n => !!ready[n], pic: n => ready[n], FACE, INK, mix };
+MM.art = { act, sprite, img, paint, load, want, icon, scene, src, has: n => !!ready[n], pic: n => ready[n], FACE, INK, mix };
 })();
