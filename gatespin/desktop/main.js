@@ -8,7 +8,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
   session.defaultSession.webRequest.onBeforeRequest((d, ok) => ok({ cancel: !/^(file|data|blob|devtools):/.test(d.url) }));
   session.defaultSession.setSpellCheckerEnabled(false);
-  const w = new BrowserWindow({ width: 1280, height: 800, minWidth: 380, minHeight: 560, backgroundColor: '#0b0d22', title: 'Gatespin', icon: path.join(__dirname, 'icon.png'), show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required', spellcheck: false } });
+  const w = new BrowserWindow({ width: 1280, height: 800, minWidth: 380, minHeight: 560, backgroundColor: '#1f0b08', title: 'Gatespin', icon: path.join(__dirname, 'icon.png'), show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required', spellcheck: false } });
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); w.webContents.on('will-navigate', e => e.preventDefault());
   w.webContents.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && (i.key === 'F11' || (i.alt && i.key === 'Enter'))) { w.setFullScreen(!w.isFullScreen()); e.preventDefault(); } });
   w.once('ready-to-show', () => w.show()); w.loadFile(path.join(__dirname, 'index.html'));

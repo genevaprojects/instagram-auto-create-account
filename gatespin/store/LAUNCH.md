@@ -3,7 +3,7 @@
 ## Files
 | File | Use it for |
 |---|---|
-| `gatespin-demo-web` zip | The free demo that plays on the store page (first 2 gates) |
+| `gatespin-demo-web` zip | The free demo that plays on the store page (first 2 campaigns) |
 | `gatespin-offline` zip | Paid download. One file that opens in any browser |
 | `gatespin-windows-x64`, `gatespin-mac-arm64`, `gatespin-mac-x64`, `gatespin-linux-x64` zips | Paid downloads as normal apps |
 | `gatespin-full-web` zip | The full game for your own website. Do not put it on a public page if you want to charge for it |

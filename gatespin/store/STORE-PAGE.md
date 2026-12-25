@@ -4,66 +4,60 @@
 Gatespin
 
 ## One line (itch.io "short description", under 120 characters)
-Spin to summon the legends of the Three Kingdoms, merge them, and let their ultimates loose on a city of gates.
+Spin to summon the heroes of the Three Kingdoms, fuse them into new legends, and march across a broken empire.
 
 ## Steam short description (under 300 characters)
-A roguelike auto battler where a talking slot machine picks your army and you bend its luck. Call 24 legends of the Three Kingdoms, merge them, fire their ultimates mid-fight, and raise fallen monsters as shades. Six gates, two endings.
+A roguelike auto battler where a talking bronze toad picks your army and you bend its luck. Summon 24 heroes of the Three Kingdoms, fuse them into 15 mythic ones, pick your road through three acts, and let your team march on while you are away.
 
 ## Full description
-**You are the lowest ranked hunter in Vesper City. Your weapon is a rune machine called Clunk. It has opinions.**
+**You sweep the stable. The bronze toad in the corner has a slot machine for a mouth. It has opinions, and it has chosen you.**
 
-Eleven years ago the gates opened and people went missing behind them. The Guild gave you the worst machine in the cellar and the easiest gate on the map. Nobody expected you to come back with someone.
+The empire is falling apart. Every general wants the throne, and nobody asked the people under it. You have one lucky toad, one hero who believed you, and a long road ahead.
 
 **Bend your luck**
-The runes are the faces of your team. Match three to call that hero. Hold the runes you want, look at what comes next and pull a reel down one step. Empty spins charge a free summon, and winning three times in a row makes the next spin free.
+The tiles are the faces of your team. Match three to call that hero. Hold the tiles you want, look at what comes next and pull a reel down one step. Empty spins charge a free summon, and winning three times in a row makes the next spin free.
 
-**Legends of the Three Kingdoms**
-Guan Yu, Lu Bu, Zhuge Liang, Diaochan and 20 more, in four rarities from R to UR. Each has a painted card, three stars of skills and an ultimate with its own scene. Build a team of six, wake kingdom bonuses, and bring sworn friends together for an oath.
+**Heroes you can tell apart**
+Guan Yu finishes the weak. Lu Bu is an army of one. Zhuge Liang freezes half the field. Each of the 24 heroes has a job, a painted card, five strength bars, three stars of skills and an ultimate with its own scene. Try any of them in a fight before you choose. The colour of the stars shows how rare they are, from R to UR.
+
+**Fuse two heroes into someone new**
+Bring two different heroes to 3 stars and fuse them. There is a mythic hero for every pair of classes, 15 in all, and they keep the levels and powers of both. Fuse the same one again and it grows stronger for good.
+
+**Pick your road**
+Every campaign is a new map with three acts. Battle, elite, merchant, camp, treasure or a strange encounter: you see where each road leads, and you decide. A famous general waits at the end of each act. Beat them, take a treasure that changes how you play, and some of them will join you.
 
 **Tap what glows**
 Heroes fill with energy as they fight. Tap a glowing one and it fills the screen: a dragon blade across the whole field, a storm of ice, a sea of fire. A line on the reels in the middle of a fight calls that ultimate at once.
 
-**Every merge is a roll of the dice**
-Drag a hero onto its double. Two merges make 2 stars, four more make 3. Any merge can turn out Great, Perfect or a Wonder, and strong heroes roll random powers. Do not like the roll? Roll it again.
+**Your team never stops walking**
+Close the game and your heroes march on, filling a chest for up to 12 hours. Open it, train your classes, and win the next march to make the chest better. Six regions, and an endless road after them. Miss a day and you lose nothing.
 
 **Summon with what you earn**
-Every run pays scrolls. Open them in the summon hall, ten at a time. The chances are on the screen, an SSR or better comes within 10 and a UR within 60, and you can wish for a favourite. Scrolls are never sold for money.
-
-**No two runs alike**
-Each run starts with an omen that bends the rules. Mark your runes with gold, echoes and stars. Find relics that add new winning lines, make monsters explode or turn curses into wilds, and pairs of relics that wake something up together. Most waves bring a twist of their own.
-
-**Fight beside a partner**
-A courier who counts arrows. A night bus driver who leaves nobody behind. A firework maker with a plan. Seven partners, each with a power that turns a bad wave around, and a story that opens up as you run together.
-
-**Raise what you defeat**
-Beat an elite and it stands up again on your side.
-
-**Choose your door**
-Between waves, pick a quiet street, a hard fight for a relic, or a strange door with someone behind it.
+Every journey pays scrolls. Open them in the summon hall, ten at a time. The chances are on the screen, an SSR or better comes within 10 and a UR within 60, and you can wish for a favourite. Scrolls are never sold for money.
 
 **What is in the game**
-- 6 gates, each with its own rule and boss, at 3 lengths, plus an endless mode
-- 24 heroes with 24 ultimates, 4 kingdoms, 13 oaths, 61 relics with 12 hidden pairs, 16 skills
-- 12 random hero powers, 14 omens, 7 kinds of marked rune, 8 wave twists
-- 10 Depths for hunters who want it harder, and a new relic in the pool after each of your first runs
-- 7 partners and 14 story events
-- A full story in 6 chapters with 2 endings
-- A new daily gate every day, the same for every player
-- Saved at every step, so you can stop at any wave
+- 6 campaigns from the Yellow Turban Hills to the Wuzhang Plains, each with its own rule and final boss
+- 3 lengths up to 33 steps, 10 Trials for those who want it harder, and an endless road
+- 24 heroes and 15 mythic fusions, 39 ultimates, 4 kingdoms, 20 oaths
+- 73 relics with 12 hidden pairs and 12 treasures, 16 skills, 12 random powers
+- 14 omens, 7 kinds of marked tile and 8 battle twists, so no two journeys are alike
+- 7 companions with their own talks, 14 encounters, and a story in 6 chapters with 2 endings
+- A new daily battle every day, the same for every player
+- Saved at every step, so you can stop at any time
 - Plays with mouse, touch or keyboard, works offline
 - No adverts, no accounts, nothing to buy inside the game
 
-*The machine only spins with coins earned in the run, and scrolls are only earned by playing. There is no gambling and no real money in Gatespin.*
+*The machine only spins with coins earned on the journey, and scrolls are only earned by playing. There is no gambling and no real money in Gatespin.*
 
 ## Tags
-itch.io genre: Strategy. Tags: roguelike, auto-battler, deck-building, tower-defense, slot-machine, singleplayer, fantasy, story-rich, cute, 2d
-Steam: Roguelike Deckbuilder, Auto Battler, Tower Defense, Roguelite, Strategy, Fantasy, Cute, 2D, Singleplayer, Story Rich
+itch.io genre: Strategy. Tags: roguelike, auto-battler, deck-building, idle, slot-machine, three-kingdoms, singleplayer, fantasy, story-rich, 2d
+Steam: Roguelike Deckbuilder, Auto Battler, Roguelite, Idler, Strategy, Historical, Fantasy, 2D, Singleplayer, Story Rich
 
 ## AI disclosure (itch.io asks for this; say yes to graphics, sound, text and code)
-The code, drawings, story, music and sound of Gatespin were made with the help of AI (Claude by Anthropic, and Higgsfield for the painted characters) and directed and published by a person. Nothing is generated by AI while you play.
+The code, drawings, story, music and sound of Gatespin were made with the help of AI (Claude by Anthropic, and Higgsfield for the painted pictures) and directed and published by a person. Nothing is generated by AI while you play.
 
 ## Content notes
-Cartoon fantasy fighting without blood. A slot machine is used as a game piece, and heroes are found by random summons that cost only scrolls earned by playing. No betting and no real money. Say yes if a store or rating form asks about random items, and explain that they cannot be bought.
+Cartoon battles without blood. A slot machine is used as a game piece, and heroes are found by random summons that cost only scrolls earned by playing. No betting and no real money. Say yes if a store or rating form asks about random items, and explain that they cannot be bought.
 
 ## Smallest computer it needs
 Windows 10, macOS 13 or a current 64 bit Linux. 4 GB memory, 500 MB of disk, any graphics chip made in the last ten years. (An estimate: tested here on Linux only.)

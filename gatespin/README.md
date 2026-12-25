@@ -1,8 +1,8 @@
 # Gatespin
 
-A browser game. You are the lowest ranked hunter, and you find a broken rune machine only you can use. Spin it to call the legends of the Three Kingdoms onto the field, merge them, let go of their ultimates, level up from rank E to S, and raise the monsters you beat as shades. Seven partners, story events and three doors between waves, a city map, six chapters and two endings. Works on phones and computers, in a browser or as an app, with no internet.
+A browser game set in the Three Kingdoms. You sweep a stable, and a bronze toad with a slot machine for a mouth picks you to put the empire back together. Spin to call heroes onto the field, merge them, fuse two of them into a new mythic hero, and pick your road through a campaign of three acts. Between campaigns your team marches on by itself and fills a chest. Works on phones and computers, in a browser or as an app, with no internet.
 
-The 24 heroes come from the history and old tales of the Three Kingdoms (R, SR, SSR and UR). Scrolls, earned only by playing, find more of them. All designs, art and other characters are original. The theme belongs to the "weakest hunter levels up" genre; it uses nothing from any existing series.
+The 24 heroes and 15 mythic heroes come from the history and old tales of the Three Kingdoms (R, SR, SSR, UR and Mythic). Scrolls, earned only by playing, find more of them. All designs, art, companions and story are original.
 
 ## Play it locally
 
@@ -16,16 +16,18 @@ Then open http://localhost:8000.
 
 | File | Job |
 | --- | --- |
-| `js/data.js` | All content and numbers: monsters, skills, relics, gates, stats, quests, awards, omens, marks, twists, powers, depths |
-| `js/generals.js` | The 24 heroes: rarity, kingdoms, oaths, what each star does, ultimates, which rule arrives in which run |
-| `js/world.js` | Vesper City: partners, story scenes, talks, places, doors, events, lore |
-| `js/core.js` | Rules: reels, merging, kingdoms, oaths, your hunter, shades, rewards. No page code |
+| `js/data.js` | All content and numbers: enemies, skills, relics, campaigns, map stops, stats, quests, awards, omens, marks, twists, powers, trials |
+| `js/generals.js` | The 24 heroes and 15 fusions: rarity, role, kingdoms, oaths, what each star does, ultimates, which rule arrives in which journey |
+| `js/world.js` | The world: companions, story scenes, talks, places, encounters, lore |
+| `js/core.js` | Rules: the map, reels, merging, fusing, kingdoms, oaths, camp, merchant, ghost soldiers, rewards. No page code |
 | `js/battle.js` | The real time fight. No page code |
-| `js/art.js`, `js/draw.js` | Loads the painted characters, places, gate, title and menu icons in `art`, and draws the effects and small icons in code. If a picture is missing, a drawn version shows instead |
+| `js/art.js`, `js/draw.js` | Loads the painted characters, places, map, title and menu icons in `art`, and draws the effects and small icons in code. Until a picture has loaded, a plain dark figure stands in for it |
 | `js/audio.js` | Sound and music, made in code |
 | `js/save.js` | Progress, summoning with its chances and latest summons, the team, rank, daily quests, save codes, device sync |
-| `js/tales.js` | Story scenes, city map, crew, doors and events on screen |
-| `js/heroes.js` | Summon hall, collection, hero pages, first legend |
+| `js/march.js` | The idle march: the chest, quick marches, training, march battles. No page code |
+| `js/road.js` | The road map, camp, merchant, fusing, march pages, and the walking team on the front page |
+| `js/tales.js` | Story scenes, world map, friends and encounters on screen |
+| `js/heroes.js` | Summon hall, collection, hero pages with strength bars, fusion book, training, first hero |
 | `js/menus.js`, `js/main.js` | Screens, input and the main loop |
 | `tools/build.js`, `desktop/` | Makes the demo, offline and Windows, Mac and Linux versions |
 | `tools/store.js`, `tools/trailer.js` | Draw the store pictures and the trailer from the game |
@@ -42,7 +44,7 @@ node --test test/*.test.js
 node tools/bots.js 40
 ```
 
-The second one plays thousands of waves with a casual and a careful bot and prints win rates, so you can see what a change in `data.js` does to the difficulty. Add a pattern to run only some scenarios, for example `node tools/bots.js 40 '^new'`.
+The second one plays thousands of battles with a casual and a careful bot and prints win rates, so you can see what a change in `data.js` does to the difficulty. Add a pattern to run only some scenarios, for example `node tools/bots.js 40 '^new'`.
 
 ## Build what you sell
 

@@ -406,3 +406,4 @@ kbd { font: 800 14px/1 var(--body); background: var(--card); border: 2px solid v
   .become { gap: 4px; } .become button { padding: 5px 0 7px; letter-spacing: -.35px; } .teambar { gap: 4px; padding: 7px 5px; } .teambar .spr { width: 38px !important; height: 38px !important; }
   .ct b { font-size: 14.5px; } .chestb { padding-right: 8px; } .foot .btn.go { font-size: 19px; } #gift.full { font-size: 14.5px; }
 }
+#over .mons { background: linear-gradient(#e9cfa4, #c79a62); color: var(--ink); }

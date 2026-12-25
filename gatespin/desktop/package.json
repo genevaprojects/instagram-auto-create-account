@@ -1,8 +1,8 @@
 {
   "name": "gatespin",
   "productName": "Gatespin",
-  "version": "1.0.0",
-  "description": "Spin the rune machine, summon legends of the Three Kingdoms and hold the gate.",
+  "version": "1.1.0",
+  "description": "Spin, summon and fuse the heroes of the Three Kingdoms.",
   "main": "main.js",
   "private": true,
   "scripts": { "start": "electron ../dist/app", "build": "node ../tools/build.js desktop" },
