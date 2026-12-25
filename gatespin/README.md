@@ -20,8 +20,9 @@ Then open http://localhost:8000.
 | `js/generals.js` | The 24 heroes and 15 fusions: rarity, role, kingdoms, oaths, what each star does, ultimates, which rule arrives in which journey |
 | `js/world.js` | The world: companions, story scenes, talks, places, encounters, lore |
 | `js/core.js` | Rules: the map, reels, merging, fusing, kingdoms, oaths, camp, merchant, ghost soldiers, rewards. No page code |
-| `js/battle.js` | The real time fight. No page code |
+| `js/battle.js` | The real time fight, on a field of four lanes. No page code. `js/draw.js` turns that field on its side for the arcade view |
 | `js/art.js`, `js/draw.js` | Loads the painted characters, places, map, title and menu icons in `art`, and draws the effects and small icons in code. Until a picture has loaded, a plain dark figure stands in for it |
+| `js/poses.js`, `tools/poses.py` | Where each figure stands in its three pose sheet (`art/act-*.webp`: ready, strike, fall), and the tool that cuts new sheets |
 | `js/audio.js` | Sound and music, made in code |
 | `js/save.js` | Progress, summoning with its chances and latest summons, the team, rank, daily quests, save codes, device sync |
 | `js/march.js` | The idle march: the chest, quick marches, training, march battles. No page code |

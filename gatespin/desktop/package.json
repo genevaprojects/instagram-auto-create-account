@@ -1,7 +1,7 @@
 {
   "name": "gatespin",
   "productName": "Gatespin",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Spin, summon and fuse the heroes of the Three Kingdoms.",
   "main": "main.js",
   "private": true,

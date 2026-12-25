@@ -7,7 +7,7 @@ Gatespin
 Spin to summon the heroes of the Three Kingdoms, fuse them into new legends, and march across a broken empire.
 
 ## Steam short description (under 300 characters)
-A roguelike auto battler where a talking bronze toad picks your army and you bend its luck. Summon 24 heroes of the Three Kingdoms, fuse them into 15 mythic ones, pick your road through three acts, and let your team march on while you are away.
+Side view arcade battles, a roguelike road, and a talking bronze toad that picks your army. Bend its luck, summon 24 heroes of the Three Kingdoms, fuse them into 15 mythic ones, and let your team march on while you are away.
 
 ## Full description
 **You sweep the stable. The bronze toad in the corner has a slot machine for a mouth. It has opinions, and it has chosen you.**
@@ -25,6 +25,9 @@ Bring two different heroes to 3 stars and fuse them. There is a mythic hero for 
 
 **Pick your road**
 Every campaign is a new map with three acts. Battle, elite, merchant, camp, treasure or a strange encounter: you see where each road leads, and you decide. A famous general waits at the end of each act. Beat them, take a treasure that changes how you play, and some of them will join you.
+
+**Fights like the old arcade halls**
+Seen from the side, the way it should be. Your heroes stand on the left, an army charges in from the right, and everything that falls goes flying. Keep the hits coming to charge your War Cry, smash jars for hot buns and coins, and follow the arrow to the next street.
 
 **Tap what glows**
 Heroes fill with energy as they fight. Tap a glowing one and it fills the screen: a dragon blade across the whole field, a storm of ice, a sea of fire. A line on the reels in the middle of a fight calls that ultimate at once.

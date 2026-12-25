@@ -89,7 +89,9 @@ const paint = root => root.querySelectorAll('canvas.spr:not([data-ok])').forEach
 // A tint gives a flat copy for flashes and the fallen, or the blue of a ghost soldier.
 const act = (id, tint) => {
   const pic = ready['act-' + id], m = MM.POSES[id]; if (!pic || !m) return null; if (!tint) return { pic, m, k: 1 };
-  const key = 'act' + id + tint; let s = bank.get(key); if (!s) { const k = .5; s = document.createElement('canvas'); s.width = pic.width * k; s.height = pic.height * k; const x = s.getContext('2d'); x.drawImage(pic, 0, 0, s.width, s.height); x.globalCompositeOperation = tint === 'shade' ? 'source-atop' : 'source-in'; if (tint === 'shade') { const g = x.createLinearGradient(0, 0, 0, s.height); g.addColorStop(0, 'rgba(96,168,255,.52)'); g.addColorStop(1, 'rgba(30,60,150,.72)'); x.fillStyle = g; } else x.fillStyle = tint; x.fillRect(0, 0, s.width, s.height); bank.set(key, s); }
+  const key = 'act' + id + tint; let s = bank.get(key); if (!s) { const k = .5; s = document.createElement('canvas'); s.width = pic.width * k; s.height = pic.height * k; const x = s.getContext('2d'); x.drawImage(pic, 0, 0, s.width, s.height); const fill = (op, k, a = 1) => { x.globalCompositeOperation = op; x.globalAlpha = a; x.fillStyle = k; x.fillRect(0, 0, s.width, s.height); x.globalAlpha = 1; };
+    if (tint === 'shade') { fill('color', '#5f9be6'); fill('screen', '#1d4a9a'); x.globalCompositeOperation = 'destination-in'; x.drawImage(pic, 0, 0, s.width, s.height); } /* a ghost keeps its painted light and dark, in blue */
+    else fill('source-in', tint); bank.set(key, s); }
   return { pic: s, m, k: .5 };
 };
 
@@ -97,7 +99,7 @@ const act = (id, tint) => {
 const FLOOR = { city: .56, harbour: .6, metro: .645, spire: .735, keep: .75, throne: .555 }; // where the ground begins in each painted stage, as a share of its height
 // Draws the stage behind a fight. Units match the battle field: the ground runs from H down to B, `top` is how much sky sits above, `cam` how far the team has marched.
 // The painting is laid side by side, every second one mirrored, so the road never ends.
-function scene(ctx, st, L, top, R, B, H, cam) {
+function scene(ctx, st, L, top, R, B, H = top + (B - top) * .5, cam = 0) {
   c = ctx; const [dark, mid, , hot, glow] = st.pal, pic = ready['stage-' + st.id];
   if (pic) {
     const k = FLOOR[st.id], h = Math.max((H - top) / k, (B - H) / (1 - k) / 2), w = h * pic.width / pic.height, cut = pic.height * k; c.imageSmoothingQuality = 'high';
