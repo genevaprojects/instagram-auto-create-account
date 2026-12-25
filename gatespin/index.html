@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>Gatespin</title>
-<meta name="claude:search" content="Gatespin is a browser game: a rune machine mixed with an auto battler and tower defense. The lowest ranked hunter in Vesper City spins a talking machine to summon 24 legends of the Three Kingdoms (R, SR, SSR and UR), lets their ultimates loose, fights beside one of seven partners and raises defeated monsters as shades. Six gates on a city map, a six chapter story with two endings, 24 generals of the Three Kingdoms with R, SR, SSR and UR rarity to summon and collect, each with a named ultimate, 46 relics, endless mode and a daily gate. Dark fantasy look in indigo, cyan and amber. Roguelite, similar in genre to Slotbound and Luck be a Landlord.">
+<meta name="claude:search" content="Gatespin is a browser game set in the Three Kingdoms: a reel machine mixed with an auto battler, a roguelite journey and an idle march. A stable hand and a talking bronze toad spin for heroes, merge doubles, fuse two heroes into one of 15 mythic heroes and walk a branching map of battles, camps, merchants and enemy generals. 24 generals such as Guan Yu, Lu Bu and Zhuge Liang to summon, with R, SR, SSR and UR rarity, each with a role and a named ultimate. Six campaigns from the Yellow Turban Hills to Wuzhang Plains, a six chapter story with two endings, 73 relics, trials, an endless road and a daily battle. The team marches and earns while you are away. Lacquer red, gold and jade look. Similar in genre to Slotbound and Slay the Spire.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0d22">
+<meta name="theme-color" content="#1f0b08">
 <link rel="artifact-thumbnail" href="thumb.png">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/game.css">
@@ -13,8 +13,9 @@
 <body>
 <main id="home" hidden>
   <canvas id="poster" aria-hidden="true"></canvas>
+  <header id="purse"></header>
   <button class="ic" id="gear" data-m="settings" aria-label="Settings"></button>
-  <div class="title"><h1>Gatespin</h1><p>The weakest hunter. The luckiest spin.</p></div>
+  <div class="title"><h1>Gatespin</h1><p>Spin. Summon. Fuse. Conquer.</p></div>
   <nav id="menu" aria-label="Main menu"></nav>
 </main>
 <main id="game" hidden>
@@ -25,7 +26,7 @@
     <button id="me" data-b="me"></button>
     <button id="pal" data-b="pal" hidden></button>
   </section>
-  <section id="machine" aria-label="Rune machine"></section>
+  <section id="machine" aria-label="Tile machine"></section>
   <div id="card" aria-live="polite"></div>
   <div id="cut" aria-hidden="true"></div>
 </main>
@@ -41,10 +42,12 @@
 <script src="js/art.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/save.js"></script>
+<script src="js/march.js"></script>
 <script src="js/draw.js"></script>
 <script src="js/menus.js"></script>
 <script src="js/heroes.js"></script>
 <script src="js/tales.js"></script>
+<script src="js/road.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

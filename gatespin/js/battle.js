@@ -1,5 +1,5 @@
-// Real time battle on a fixed 400 x 350 field. Monsters walk down, heroes hold two rows,
-// your hunter dashes between monsters and shades march out to meet them.
+// Real time battle on a fixed 400 x 350 field. Enemies walk down, heroes hold two rows,
+// you dash between enemies and ghost soldiers march out to meet them.
 // step() advances the rules; the page reads units, mons, shots and fx to draw them.
 (() => {
 const MM = globalThis.MM;
@@ -9,17 +9,17 @@ const W = 400, ROW = [210, 316], WALL = 348, DT = 1 / 30;
 const colX = c => 50 + 100 * (c % 4) + (c < 4 ? -8 : 8), rowY = c => ROW[c < 4 ? 0 : 1];
 const lane = x => Math.max(0, Math.min(3, Math.floor(x / 100)));
 
-// Tuned with tools/bots.js so that most waves threaten the barrier without ending the run.
+// Tuned with tools/bots.js so that most waves threaten the wall without ending the run.
 const HPK = 1.5, DMGK = 1, G0 = 1.21, BUMP = .8, SPD = 1.6, RUN = 1.2, EN = 4.6; // toughness, damage, growth per wave, extra early on, walking speed, runners, energy a second
 // Heroes leap ahead when their first stars arrive, so waves 4 to 10 are a little tougher than the curve alone.
 const bump = w => 1 + BUMP * Math.exp(-((w - 7) ** 2) / 10);
-function growth(w) { return bump(w) * (1 + (w - 1) * .2) * Math.pow(G0, w - 1) * (w > 20 ? Math.pow(1.12, w - 20) : 1); }
+function growth(w) { return bump(w) * (1 + (w - 1) * .2) * Math.pow(G0, w - 1) * (w > 9 ? Math.pow(1.07, w - 9) : 1) * (w > 20 ? Math.pow(1.05, w - 20) : 1); }
 
 function plan(run, B) {
-  const w = run.wave, kind = C.waveKind(run), S = STAGES[run.stage];
+  const w = C.lvl(run), kind = C.waveKind(run), S = STAGES[run.stage];
   const list = [];
-  let budget = (6 + w * 2.2) * ({ swarm: 1.8, giants: .5 }[run.twist] || 1) * (kind === 'elite' ? 1.12 : kind === 'boss' ? .55 : 1) * (run.door === 'hollow' ? 1.25 : 1);
-  budget = Math.min(budget, run.twist === 'swarm' ? 74 : run.door === 'hollow' ? 52 : 45);
+  let budget = (6 + w * 2.2) * ({ swarm: 1.8, giants: .5 }[run.twist] || 1) * (kind === 'elite' ? 1.12 : kind === 'boss' ? .55 : 1);
+  budget = Math.min(budget, run.twist === 'swarm' ? 74 : 45);
   const tbl = {};
   for (const k in MONS) { const g = MONS[k]; if (!g.boss && w + run.stage >= g.from) tbl[k] = g.w * (S.like.includes(k) ? 2 : 1); }
   // Each wave leans on one mon, so waves feel different from each other.
@@ -32,11 +32,10 @@ function plan(run, B) {
     if (k === 'slime' && C.rnd(B) < .5) list.push({ k });
   }
   if (run.twist === 'gold') list.splice(Math.floor(list.length / 2), 0, { k: 'thief', gold: 1 });
-  if (run.door === 'imps') for (let i = 0; i < 3; i++) list.splice(1 + i * 2, 0, { k: 'thief' });
   if (kind === 'elite') { const pool = Object.keys(tbl).filter(k => MONS[k].c > 1.4 && !MONS[k].thief); for (let i = 0; i < 1 + Math.floor(w / 10); i++) list.splice(2 + i * 3, 0, { k: C.pick(B, pool), elite: 1 }); }
   const span = (9 + Math.min(9, w * .5)) * (run.twist === 'swarm' ? 1.15 : 1);
   list.forEach((e, i) => { e.t = 0.4 + span * (i / Math.max(1, list.length)) + C.rnd(B) * .7; });
-  if (kind === 'boss') { const b = run.endless ? STAGES[(run.stage + Math.floor(w / 10) - 1) % STAGES.length].boss : w === C.waves(run) || run.daily ? S.boss : STAGES[(run.stage + 1) % STAGES.length].boss; list.push({ k: b, t: 2 }); }
+  if (kind === 'boss') list.push({ k: C.bossOf(run), t: 2 });
   return list.sort((a, b) => a.t - b.t);
 }
 
@@ -53,9 +52,9 @@ function start(run) {
   if (run.rs0 == null) run.rs0 = run.rs;
   run.phase = 'battle';
   const B = { run, rs: seedFor(run), t: 0, units: [], mons: [], shots: [], fx: [], id: 1, lost: 0, ko: 0, kills: 0, done: null, wait: 6, combo: 0, comboT: -9, chain: 0, hz: 0, zone: null, pops: 0, slowAll: 0 };
-  B.queue = plan(run, B); B.total = B.queue.length;
-  B.hpK = growth(run.wave) * C.wavePower(run) * (1 + C.M(run, 'monHp')) * HPK * ({ swarm: .52, giants: 1.9, stampede: .85 }[run.twist] || 1);
-  B.dmgK = (1 + (run.wave - 1) * .12) * Math.pow(1.075, run.wave - 1) * Math.pow(1.05, Math.max(0, run.wave - 20)) * STAGES[run.stage].pow * (run.daily ? 1.1 : DIFFS[run.diff].dmg) * DMGK * (1 + C.M(run, 'monDmg')) * ({ swarm: .6, giants: 1.5 }[run.twist] || 1);
+  B.queue = plan(run, B); B.total = B.queue.length; const L = C.lvl(run);
+  B.hpK = growth(L) * C.wavePower(run) * (1 + C.M(run, 'monHp')) * HPK * ({ swarm: .52, giants: 1.9, stampede: .85 }[run.twist] || 1);
+  B.dmgK = (1 + (L - 1) * .12) * Math.pow(1.075, L - 1) * Math.pow(1.05, Math.max(0, L - 20)) * STAGES[run.stage].pow * (run.daily ? 1.1 : DIFFS[run.diff].dmg) * DMGK * (1 + C.M(run, 'monDmg')) * ({ swarm: .6, giants: 1.5 }[run.twist] || 1);
   B.hz = 6;
   sync(B, true);
   let sh = 0; for (const u of B.units) sh = Math.max(sh, u.s.shieldAll);
@@ -79,7 +78,7 @@ function sync(B, fresh) {
       if (o.f !== d.f && !o.dead) o.hp = s.maxHp; else o.hp = o.dead ? 0 : r * s.maxHp;
       Object.assign(o, { d, f: d.f, s, max: s.maxHp, cell, x, y, lane: cell % 4 });
       B.units.push(o);
-    } else B.units.push({ id: d.id, d, f: d.f, s, max: s.maxHp, hp: s.maxHp, shield: 0, cell, x, y, lane: cell % 4, cd: .3 + C.rnd(B) * .5, stun: 0, rev: s.revive > 0, dead: false, act: 0, hurt: 0, boost: 0, en: fresh ? 30 : 10, rdy: 0 });
+    } else B.units.push({ id: d.id, d, f: d.f, s, max: s.maxHp, hp: s.maxHp, shield: 0, cell, x, y, lane: cell % 4, cd: .3 + C.rnd(B) * .5, stun: 0, rev: s.revive > 0, dead: false, act: 0, hurt: 0, boost: 0, en: fresh ? 30 + C.M(run, 'enStart') : 10, rdy: 0 });
   });
 }
 
@@ -130,7 +129,7 @@ function die(B, g, u, o = {}) {
   g.hp = 0; B.kills++; C.rushUp(run, run.twist === 'fog' ? 2 : 1); if (B.t - B.comboT > .8) B.combo = 0; B.comboT = B.t; if (++B.combo % 5 === 0) { B.fx.push({ t: 'combo', x: g.x, y: g.y, n: B.combo }); if (B.combo >= 10) C.emit(run, 'chain'); }
   run.stats.kills++; C.emit(run, 'kill'); if (u && u.f === 'you') C.emit(run, 'mykill');
   const lv = run.hunter.lv; C.gainXp(run, g.boss ? 8 : g.elite ? 3 : 1); C.charge(run, g.boss ? 20 : 2.5); C.palCharge(run, g.boss ? 15 : 1.2); if (run.hunter.lv > lv) B.fx.push({ t: 'level', x: B.me.x, y: B.me.y, n: run.hunter.lv });
-  if ((g.boss || g.elite) && !run.fallen.includes(g.k)) run.fallen.unshift(g.k); else if (!run.fallen.includes(g.k) && !G.thief && g.k === B.star) run.fallen.push(g.k);
+  if ((g.boss || g.elite) && !run.fallen.includes(g.k) && !G.gen) run.fallen.unshift(g.k); else if (!run.fallen.includes(g.k) && !G.thief && g.k === B.star) run.fallen.push(g.k);
   B.pops++;
   let coin = g.boss ? 30 : g.elite ? 10 : B.pops % 3 === 0 ? 1 : 0;
   if (u && u.s.midas && C.rnd(B) < u.s.midas) coin += 2;
@@ -160,7 +159,7 @@ function hurtUnit(B, u, dmg, g) {
 function status(B, g, s) {
   const k = g.boss ? .4 : g.elite ? .7 : 1;
   if (s.slow) { g.slow = Math.max(g.slowT > 0 ? g.slow : 0, s.slow * (g.boss ? .5 : 1)); g.slowT = 2; }
-  if (s.burn) { const wet = B.run.stage === 3 ? .75 : 1; g.burn = Math.max(g.burnT > 0 ? g.burn : 0, s.atk * s.burn * wet); g.burnT = 3; }
+  if (s.burn) { const wet = B.run.stage === 3 ? 1.25 : 1; g.burn = Math.max(g.burnT > 0 ? g.burn : 0, s.atk * s.burn * wet); g.burnT = 3; }
   if (s.vuln) { g.vul = Math.max(g.vulT > 0 ? g.vul : 0, s.vuln); g.vulT = 3; }
   if (s.freeze && C.rnd(B) < s.freeze * k && g.frz <= 0) { g.frz = 1.4 * k; B.fx.push({ t: 'frz', x: g.x, y: g.y }); }
   if (s.stun && C.rnd(B) < s.stun * k && g.frz <= 0) g.frz = .9 * k;
@@ -204,7 +203,7 @@ function actUnit(B, u, us) {
   return did;
 }
 
-// Your hunter dashes to whichever monster is closest to the barrier. Monsters cannot catch you.
+// You dashes to whichever enemy is closest to the wall. Enemies cannot catch you.
 function actMe(B) {
   const m = B.me, st = C.hunterStats(B.run), s = m.s = { ...st, leech: 0, shatter: 0, zap: 0, again: 0, midas: 0, stun: 0, freeze: 0, vuln: 0, knock: 0, pierce: 0, chain: 0 };
   if (m.act > 0) m.act -= DT; m.cd -= DT * s.spd * (B.slowAll > 0 ? .7 : 1);
@@ -214,7 +213,7 @@ function actMe(B) {
   if (d > v) { m.x += dx / d * v; m.y += dy / d * v; m.dash = 1; } else { m.x = tx; m.y = ty; m.dash = 0; }
   if (g && d <= v + 4 && m.cd <= 0) { m.cd = 1; m.act = .2; m.dir = g.x < m.x ? -1 : 1; B.fx.push({ t: 'slash', x: g.x, y: g.y, d: m.dir }); land(B, m, g, g.x, g.y); }
 }
-// Overdrive: every monster on the field is struck at once. The player decides when.
+// War Cry: every enemy on the field is struck at once. The player decides when.
 function overdrive(B) {
   const run = B.run; if (B.done || run.ult < 100 || !foes(B).length) return false;
   if (!B.me.s) actMe(B);
@@ -224,7 +223,7 @@ function overdrive(B) {
   if (s.ultHeal) for (const u of alive(B)) { u.hp = Math.min(u.max, u.hp + u.max * s.ultHeal); B.fx.push({ t: 'heal', x: u.x, y: u.y - 20, n: u.max * s.ultHeal, x0: B.me.x, y0: B.me.y }); }
   return true;
 }
-// Your partner's power. Strength follows your hunter's level, so it never goes stale.
+// Your companion's power. Strength follows your level, so it never goes stale.
 const strike = (B, atk) => ({ f: 'pal', s: { atk, crit: .1, critDmg: 2, boss: 0, leech: 0, shatter: 0, execute: 0, zap: 0, again: 0, midas: 0 } });
 function partner(B) {
   const run = B.run, k = run.pal; if (B.done || !k || run.pw < 100 || !foes(B).length) return false;
@@ -236,7 +235,7 @@ function partner(B) {
   if (k === 'iggy') for (const g of on) { g.burn = Math.max(g.burnT > 0 ? g.burn : 0, a * 1.7); g.burnT = 5; at.push([g.x, g.y]); }
   if (k === 'odile') for (const u of B.units) { if (u.dead) { u.dead = false; u.hp = u.max * .6; u.stun = 0; } else u.hp = Math.min(u.max, u.hp + u.max * .5); at.push([u.x, u.y]); }
   if (k === 'linnea') for (const g of on) { g.frz = Math.max(g.frz, g.boss ? 1 : 3); at.push([g.x, g.y]); }
-  if (k === 'aurel') { for (let i = 0; i < 2; i++) { const p = C.arrive(run, C.formOf(run, C.pick(B, MM.FAMS), 2)); if (p.at?.z === 'board') at.push([colX(p.at.i), rowY(p.at.i)]); } sync(B); }
+  if (k === 'aurel') { for (let i = 0; i < 2; i++) { const p = C.arrive(run, C.drawn(run, C.pick(B, MM.FAMS), 1)); if (p.at?.z === 'board') at.push([colX(p.at.i), rowY(p.at.i)]); } sync(B); }
   B.fx.push({ t: 'pal', k, at });
   return true;
 }
@@ -259,10 +258,10 @@ function unleash(B, id, auto) {
   u.en = 0; u.rdy = 0; u.act = .3; B.run.stats.uses++; if (!auto) C.emit(B.run, 'unleash');
   ultimate(B, FORMS[u.f].gen, 1, auto ? 'self' : 'tap', u); return true;
 }
-// Strength follows your hunter's level and the hero's stars, so ultimates never go stale.
+// Strength follows your level and the hero's stars, so ultimates never go stale.
 function ultimate(B, gen, k, by, from) {
   const run = B.run, G = GENS[gen], U = G.ult.do, on = foes(B).filter(g => g.y > -6), at = [];
-  const star = from ? FORMS[from.f].star : Math.max(1, ...B.units.filter(u => who(u.f) === gen).map(u => FORMS[u.f].star));
+  const star = from ? FORMS[from.f].star : Math.max(1, ...B.units.filter(u => who(u.f) === gen || u.d.par?.includes(gen)).map(u => FORMS[u.f].star));
   k *= 1 + C.M(run, 'spell'); const a = C.hunterStats(run).atk * (.8 + .3 * star) * k, me = { ...strike(B, a), f: gen }, soft = Math.min(1.8, k);
   const live = () => foes(B).filter(g => g.y > -6), mark = g => at.push([g.x, g.y]);
   B.fx.push({ t: 'cut', g: gen, by, at, v: G.ult.v, x: from?.x ?? 200, y: from?.y ?? 240 });
@@ -304,10 +303,10 @@ function actShade(B, u) {
 const RULE = { harbour: ['tide', 9, 4.5], metro: ['train', 10, 1.6], spire: ['bolt', 7, 0], keep: ['moon', 8, 6], throne: ['rift', 11, 2.4] };
 function hazard(B, us) {
   const id = STAGES[B.run.stage].id, R = RULE[id];
-  if (B.zone) { B.zone.t -= DT; if (B.zone.t <= 0) { const z = B.zone; B.zone = null; if (z.k === 'train') train(B, us, z.lane, z.by); if (z.k === 'rift') { for (const [k, i] of [['slime', -18], ['goblin', 18]]) spawn(B, k, { x: z.lane * 100 + 50 + i, y: 58 }); B.fx.push({ t: 'cast', x: z.lane * 100 + 50, y: 58 }); } } }
+  if (B.zone) { B.zone.t -= DT; if (B.zone.t <= 0) { const z = B.zone; B.zone = null; if (z.k === 'train') train(B, us, z.lane, z.by); if (z.k === 'blaze') { B.fx.push({ t: 'blaze', lane: z.lane }); for (const u of us) if (u.lane === z.lane) hurtUnit(B, u, u.max * .28, null); } if (z.k === 'rift') { for (const [k, i] of [['slime', -18], ['goblin', 18]]) spawn(B, k, { x: z.lane * 100 + 50 + i, y: 58 }); B.fx.push({ t: 'cast', x: z.lane * 100 + 50, y: 58 }); } } }
   if (!R) return;
   B.hz -= DT;
-  if (B.hz > 0 || B.zone || R[0] === 'rift' && !B.queue.length) return; // no new rifts once the last monster is out
+  if (B.hz > 0 || B.zone || R[0] === 'rift' && !B.queue.length) return; // no reinforcements once the last enemy is out
   B.hz = R[1];
   if (R[0] === 'bolt') {
     const g = foes(B).filter(g => g.y > 0).sort((a, b) => b.hp - a.hp)[0];
@@ -323,6 +322,17 @@ function train(B, us, l, boss) {
 
 function bossAct(B, g, us) {
   g.ab -= DT; if (g.ab > 0) return;
+  const gen = MONS[g.k].gen;
+  if (gen) { // an enemy general does what his class does
+    g.ab = 7.5; B.fx.push({ t: 'cast', x: g.x, y: g.y, k: g.k }); const c = GENS[gen].fam;
+    if (c === 'archer') for (const u of us) { if (u.cell > 3) { hurtUnit(B, u, u.max * .13, null); B.fx.push({ t: 'spit', x: g.x, y: g.y, x2: u.x, y2: u.y }); } }
+    if (c === 'guard') { g.shield = g.max * .1; g.smax = g.shield; }
+    if (c === 'breaker') { for (const u of us) if (u.cell < 4) u.stun = 1.4; B.fx.push({ t: 'beat', x: g.x, y: g.y }); }
+    if (c === 'pyro' && us.length && !B.zone) B.zone = { k: 'blaze', lane: C.pick(B, us).lane, t: 1.7, T: 1.7 };
+    if (c === 'cleric') for (const o of foes(B)) o.hp = Math.min(o.max, o.hp + o.max * .06);
+    if (c === 'frost') B.slowAll = 3.2;
+    return;
+  }
   if (g.k === 'slimeking') { g.ab = 6; for (let i = 0; i < 3; i++) spawn(B, 'slime', { x: g.x - 50 + i * 50, y: g.y - 8 }); B.fx.push({ t: 'cast', x: g.x, y: g.y }); }
   if (g.k === 'titan') { g.ab = 7.5; for (const u of us) if (u.cell < 4) u.stun = 1.5; B.fx.push({ t: 'beat', x: g.x, y: g.y }); }
   if (g.k === 'conductor') { g.ab = 8; if (us.length && !B.zone) { B.zone = { k: 'train', lane: C.pick(B, us).lane, t: 1.6, T: 1.6, by: 1 }; } B.fx.push({ t: 'cast', x: g.x, y: g.y }); }
