@@ -93,7 +93,7 @@ function drawCard() {
 }
 // ---------- big pictures ----------
 // The strongest moments fill the screen for about a second, and the fight waits for them. Tapping skips one.
-let cutEnd = 0, cutFree = 0, stripFree = 0, held = [];
+let cutEnd = 0, cutLast = -9999, stripFree = 0, held = [];
 const cutEl = $('#cut');
 function bigCut(o) {
   const full = o.full, ms = (full ? 1250 : 820) * [1, 1, .75, .6][S().set.speed], a = o.gen && A.FACE[o.gen];
@@ -105,7 +105,7 @@ const skipCut = () => { if (performance.now() < cutEnd) { cutEnd = 0; clearTimeo
 addEventListener('pointerdown', skipCut, true);
 function ultCut(f) {
   const G = GENS[f.g], t = performance.now(), top = G.rar === 'UR' || G.rar === 'SSR', gap = f.by === 'tap' ? 2500 : 6500;
-  if (S().set.cuts && !calm() && t > cutFree && !U.isOpen()) { cutFree = t + gap; bigCut({ gen: f.g, zh: G.zh, small: G.name, name: G.ult.name, col: RAR[G.rar].col, full: top }); au.play(top ? 'fuse' : 'great'); return true; }
+  if (S().set.cuts && !calm() && t > cutLast + gap && !U.isOpen()) { cutLast = t; bigCut({ gen: f.g, zh: G.zh, small: G.name, name: G.ult.name, col: RAR[G.rar].col, full: top }); au.play(top ? 'fuse' : 'great'); return true; }
   if (t > stripFree) { stripFree = t + 900; D.strip(f.g, G.ult.name, G.name); } else D.text(f.x, f.y - 70, G.ult.name, RAR[G.rar].col, 17, 1.1); return false;
 }
 // Sends effects to the screen. What belongs to a big picture waits until it has gone by.
@@ -133,7 +133,7 @@ function drain() {
     if (e.ev === 'giftfull') au.play('gift');
     if (e.ev === 'rush') { au.play('rush'); $('#spin').classList.remove('ping'); void $('#spin').offsetWidth; $('#spin').classList.add('ping'); }
     if (e.ev === 'power') { const { id, k } = e.data; D.roll(id, k, () => U.toast(`<b>${POWERS[k].name}</b>${POWERS[k].desc}`, 'gold', 2800)); }
-    if (e.ev === 'star3') { const u = [...run.board, ...run.bench].find(x => x?.id === e.data), G = u && GENS[FORMS[u.f].gen]; if (G && S().set.cuts && !calm()) { bigCut({ gen: G.id, zh: G.zh, small: '3 stars', name: G.name, col: RAR[G.rar].col, full: true }); cutFree = performance.now() + 4000; } }
+    if (e.ev === 'star3') { const u = [...run.board, ...run.bench].find(x => x?.id === e.data), G = u && GENS[FORMS[u.f].gen]; if (G && S().set.cuts && !calm()) { bigCut({ gen: G.id, zh: G.zh, small: '3 stars', name: G.name, col: RAR[G.rar].col, full: true }); cutLast = performance.now(); } }
     if (e.ev === 'oath') { const o = OATHS.find(x => x.id === e.data); au.play('fuse'); D.confetti(60); setTimeout(() => D.banner(o.name, o.text, 1), 350); U.toast(`<div class="sworn">${o.who.map(g => A.img('face', g, 54)).join('')}</div><b>${o.name}</b>${o.text}`, 'gold', 3600); A.paint($('#toasts')); }
     if (e.ev === 'duo') { const d = DUOS.find(x => x.id === e.data); au.play('fuse'); D.confetti(50); setTimeout(() => D.banner(d.name, d.desc, 1), 500); U.toast(`<b>Pair complete: ${d.name}</b>${d.desc}`, 'gold', 3600); }
   }
@@ -250,7 +250,7 @@ function fight() {
   const story = !run.daily && !run.endless, last = C.waveKind(run) === 'boss' && run.wave === C.waves(run), id = `g${run.stage}_boss`;
   if (story && last && !S().scenes[id]) return U.story(id, () => { refresh(); fight(); });
   hideTip(); ui.sel = null; held = []; save(); acc = 0; userPause = false; ending = false; for (const k in BT.preview(run)) S().mons[k.replace('*', '')] = 1;
-  B = BT.start(run); foe = { hp: B.hpK, dmg: B.dmgK }; const k = C.waveKind(run); au.play('start'); au.mode(k === 'boss' ? 'boss' : 'fight'); D.banner('Wave ' + run.wave, k === 'elite' ? 'An elite leads this wave' : k === 'boss' ? 'The boss is awake' : run.twist ? `${TWISTS[run.twist].name}: ${TWISTS[run.twist].desc}` : run.door === 'hollow' ? 'The Hollow is wide open' : ''); if (k === 'boss') { quip('boss'); const m = Object.keys(BT.preview(run)).find(x => MONS[x]?.boss); if (m && S().set.cuts && !calm()) { bigCut({ pic: m, small: 'Boss', name: MONS[m].name, col: '#ff4d5e', full: true, cls: 'boss' }); cutFree = performance.now() + 4000; } } run.stats.maxField = Math.max(run.stats.maxField, C.fielded(run)); refresh();
+  B = BT.start(run); foe = { hp: B.hpK, dmg: B.dmgK }; const k = C.waveKind(run); au.play('start'); au.mode(k === 'boss' ? 'boss' : 'fight'); D.banner('Wave ' + run.wave, k === 'elite' ? 'An elite leads this wave' : k === 'boss' ? 'The boss is awake' : run.twist ? `${TWISTS[run.twist].name}: ${TWISTS[run.twist].desc}` : run.door === 'hollow' ? 'The Hollow is wide open' : ''); if (k === 'boss') { quip('boss'); const m = Object.keys(BT.preview(run)).find(x => MONS[x]?.boss); if (m && S().set.cuts && !calm()) { bigCut({ pic: m, small: 'Boss', name: MONS[m].name, col: '#ff4d5e', full: true, cls: 'boss' }); cutLast = performance.now(); } } run.stats.maxField = Math.max(run.stats.maxField, C.fielded(run)); refresh();
 }
 function endFight() {
   const b = B; ending = true; flush();
