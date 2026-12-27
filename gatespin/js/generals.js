@@ -4,12 +4,12 @@
 (() => {
 const MM = globalThis.MM, { FAMS } = MM;
 
-// Rarity. `k` is how much stronger the hero is, `p` the chance per scroll, `dup` the jade paid once a hero is at its highest rank.
+// Rarity. `k` is how much stronger the hero is, `p` the chance per scroll, `dup` the silver paid once a hero is at its highest rank.
 const RAR = {
-  R:   { name: 'R',   col: '#6fb4ff', k: 1,    p: .6,  dup: 3 },
-  SR:  { name: 'SR',  col: '#c58bff', k: 1.1,  p: .28, dup: 8 },
-  SSR: { name: 'SSR', col: '#ffc83d', k: 1.22, p: .1,  dup: 25 },
-  UR:  { name: 'UR',  col: '#ff5f7e', k: 1.36, p: .02, dup: 60 },
+  R:   { name: 'R',   col: '#6fb4ff', k: 1,    p: .6,  dup: 30 },
+  SR:  { name: 'SR',  col: '#c58bff', k: 1.1,  p: .28, dup: 80 },
+  SSR: { name: 'SSR', col: '#ffc83d', k: 1.22, p: .1,  dup: 250 },
+  UR:  { name: 'UR',  col: '#ff5f7e', k: 1.36, p: .02, dup: 600 },
   M:   { name: 'Mythic', col: '#4fe3b0', k: 1.5, p: 0, dup: 0 },   // never drawn, only fused
 };
 const PITY = { SSR: 10, UR: 60 };   // at the latest

@@ -6,7 +6,7 @@ const still = () => S().set.calm || matchMedia('(prefers-reduced-motion: reduce)
 U.JOB = { archer: 'Archer. Shoots from the back', guard: 'Guard. Holds the front', breaker: 'Fighter. Hits hard up close', pyro: 'Fire. Burns whole groups', cleric: 'Healer. Keeps the others alive', frost: 'Ice. Slows and freezes' };
 const ORDER = ['UR', 'SSR', 'SR', 'R'];
 const rar = U.rar = r => `<span class="rr ${r}">${RAR[r].name}</span>`;
-// Stars wear the colour of the rarity, everywhere: blue R, purple SR, gold SSR, red UR, jade Mythic.
+// Stars wear the colour of the rarity, everywhere: blue R, purple SR, gold SSR, red UR, green Mythic.
 U.stars = (n, r) => `<span class="stars" role="img" aria-label="${n} ${n === 1 ? 'star' : 'stars'}, ${RAR[r].name}" style="color:${RAR[r].col}">${'\u2605'.repeat(n)}</span>`;
 U.role = G => `<span class="roleb">${G.role}</span>`;
 // ---- what a hero is good at ----
@@ -76,7 +76,7 @@ U.hero = (id, back) => {
       <p class="bio"><b>${G.title}.</b> ${G.bio}</p>
       <div class="lab">Can become <small>with another 3 star hero</small></div><div class="become">${FAMS.filter(f => f !== G.fam).map(f => { const m = MM.mythOf(G.fam, f), k = s.myth[m]; return `<button data-a="myth" data-v="${m}" aria-label="${GENS[m].name}, with ${FAM[f].name}" class="${k ? '' : 'un'}">${A.img('face', m, 54)}<b>${k ? GENS[m].name : '?'}</b><small>+ ${FAM[f].name}</small></button>`; }).join('')}</div>
       ${tie.length ? U.oathList(tie, new Set(s.team)) : ''}
-      <p class="lead">${x ? x > PLUS ? 'Highest rank. More copies turn into jade.' : `Each copy you summon raises the rank and makes ${G.name} ${pct(PLUSK)} stronger.` : `Found in the summon hall: ${pct(RAR[G.rar].p / MM.byRar(G.rar).length)} a scroll.`}</p></div>`, {
+      <p class="lead">${x ? x > PLUS ? 'Highest rank. More copies turn into silver.' : `Each copy you summon raises the rank and makes ${G.name} ${pct(PLUSK)} stronger.` : `Found in the summon hall: ${pct(RAR[G.rar].p / MM.byRar(G.rar).length)} a scroll.`}</p></div>`, {
     up, prev: () => step(-1), nxt: () => step(1), try: () => { U.quiet(); app().tryOut(id); }, myth: m => { au.play('tap'); U.hero(m, back); },
     join: () => { S().team[i] = id; SV.persist(); au.play('up'); U.hero(id, back); }, lead: () => { S().lead = id; SV.persist(); au.play('fuse'); U.hero(id, back); }, wish: () => { S().wish = S().wish === id ? null : id; S().sure = false; SV.persist(); au.play('tap'); U.hero(id, back); },
   }, { cls: 'gen', close: up });
@@ -98,13 +98,12 @@ function myth(id, back) {
 U.summon = () => {
   const s = S(), star = s.wish || ORDER.slice(0, 2).flatMap(r => MM.byRar(r)).find(g => !s.gen[g]) || 'lubu', G = GENS[star], uL = PITY.UR - s.due.UR, sL = PITY.SSR - s.due.SSR; A.want([star]);
   U.open(`<div class="hallbg" style="background-image:url(${A.src('hall')})"></div>
-    <div class="stop"><span class="purse"><span aria-label="${s.scr} scrolls">${A.img('ui', 'scroll', 28)}${s.scr}</span><span aria-label="${s.gems} jade">${A.img('ui', 'gem', 25)}${s.gems.toLocaleString('en')}</span></span><button class="ic gx" data-a="close" aria-label="Close">${A.icon('close', 22)}</button></div>
+    <div class="stop"><span class="purse"><span aria-label="${s.scr} scrolls">${A.img('ui', 'scroll', 28)}${s.scr}</span></span><button class="ic gx" data-a="close" aria-label="Close">${A.icon('close', 22)}</button></div>
     <div class="altar"><h2 class="sr">Summon hall</h2><button class="feature" data-a="see" data-v="${star}" style="--k:${RAR[G.rar].col}" aria-label="About ${G.name}"><span class="ga" style="${art(star)}"></span><span class="zhs">${G.zh}</span><span class="ft">${rar(G.rar)}<b>${G.name}</b><small>${G.role}. ${s.wish ? 'Your wish' : s.gen[star] ? 'In your army' : 'Waiting for you'}</small></span></button></div>
     <div class="pullbox"><p>${s.gift ? '<b>Your first ten hold a UR hero, for certain.</b>' : `<b>SSR</b> or better in ${sL === 1 ? 'the next summon' : `${sL} or fewer`}. <b>UR</b> in ${uL} or fewer.`}</p>
       <div class="two2"><button class="btn violet" data-a="one" ${s.scr < 1 ? 'disabled' : ''}>Summon 1<small>${A.img('ui', 'scroll', 22)}1</small></button><button class="btn go" data-a="ten" ${s.scr < 10 ? 'disabled' : ''}>Summon 10<small>${A.img('ui', 'scroll', 22)}10</small></button></div>
-      <div class="two2"><button class="btn sm" data-a="odds">Chances</button><button class="btn sm" data-a="buy" ${s.gems < SV.PRICE ? 'disabled' : ''} aria-label="Trade ${SV.PRICE} jade for 1 scroll">${A.img('ui', 'gem', 20)}${SV.PRICE} for ${A.img('ui', 'scroll', 22)}1</button></div>
-      ${s.scr < 1 ? '<p class="sm">Every journey pays scrolls. So do daily quests and the march.</p>' : ''}</div>`, {
-    see: g => { au.play('tap'); U.hero(g); }, odds: () => { au.play('tap'); U.odds(); }, buy: () => { if (SV.trade()) { SV.persist(); au.play('buy'); U.summon(); } else au.play('no'); },
+      <div class="two2"><button class="btn sm" data-a="odds">Chances</button><button class="btn sm" data-a="purse">Get scrolls</button></div></div>`, {
+    see: g => { au.play('tap'); U.hero(g); }, odds: () => { au.play('tap'); U.odds(); }, purse: () => { au.play('tap'); U.purse(U.summon); },
     one: () => { const p = SV.pull(); p && reveal([p]); }, ten: () => { const p = SV.ten(); p && reveal(p); },
   }, { cls: 'gen hall', close: () => app().refresh() });
 };
@@ -115,7 +114,7 @@ U.odds = () => U.open(`${U.head('Chances', '')}<div class="list">${ORDER.map(r =
 let turn = 0;
 async function reveal(got) {
   const me = ++turn, fast = still(), top = ORDER.find(r => got.some(p => p.rar === r)), one = got.length === 1; SV.persist(); A.want(got.map(p => p.id));
-  const here = () => me === turn && U.isOpen(), note = p => p.fresh ? '<small class="nw">New hero</small>' : p.gems ? `<small>+${p.gems} jade</small>` : `<small>Rank +${p.plus}</small>`;
+  const here = () => me === turn && U.isOpen(), note = p => p.fresh ? '<small class="nw">New hero</small>' : p.silver ? `<small>+${p.silver} silver</small>` : `<small>Rank +${p.plus}</small>`;
   let skip = false, next = null; const box = document.querySelector('#sheet-in');
   U.open(`<div class="hallbg" style="background-image:url(${A.src('hall')})"></div><div class="beam" style="--k:${RAR[top].col}"><i></i><i></i><i></i></div>
     <div class="pulls ${one ? 'one' : ''}">${got.map((p, i) => `<div class="flip" data-i="${i}" style="--k:${RAR[p.rar].col}"><div class="bk">${A.img('ui', 'scroll', one ? 120 : 54)}</div>${card(p.id, { sub: note(p) })}</div>`).join('')}</div>

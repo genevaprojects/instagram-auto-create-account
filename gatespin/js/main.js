@@ -30,10 +30,10 @@ function drawMachine(grid = run.grid, mk = run.mk) {
 function drawControls() {
   const road = run.phase === 'road', gift = $('#gift'), need = C.lim.gift(run), full = C.giftReady(run), cost = C.lim.spin(run), sp = $('#spin');
   gift.className = 'gift' + (full ? ' full' : ''); gift.innerHTML = full ? 'Free summon. Tap to pick' : `Free summon<span class="pips">${Array.from({ length: need }, (_, i) => `<i class="${i < run.dry ? 'f' : ''}"></i>`).join('')}</span>`; gift.disabled = !full;
-  const red = C.blood(run), broke = run.coins < cost && !red, rn = B ? run.rushN : 0, need2 = C.lim.rush(run); sp.disabled = (broke || road) && !spinning;
+  const red = C.blood(run), broke = run.coins < cost && !red, rn = B ? run.rushN : 0, need2 = C.lim.rush(run); sp.disabled = broke && !spinning;
   const h = `${rn ? 'Rush' : 'Spin'}<small>${red ? A.icon('heart', 15) + 2 : cost ? A.icon('coin', 16) + cost : rn > 1 ? `Free x${rn}` : 'Free'}</small>${B ? `<span class="rushbar"><i style="width:${rn >= 3 ? 100 : run.rush / need2 * 100}%"></i></span>` : ''}${run.hot > 1 ? `<span class="hot">${A.icon('flame', 15)}${run.hot}</span>` : ''}`; sp.classList.toggle('free', !cost && (run.hot > 0 || rn > 0 || run.gratis)); sp.classList.toggle('rush', rn > 0); if (sp.dataset.h !== h) { sp.innerHTML = h; sp.dataset.h = h; } sp.setAttribute('aria-label', (rn ? 'Rush spin, free' : red ? 'Spin for 2 wall health' : cost ? `Spin for ${cost} coins` : 'Spin for free') + (run.hot > 1 ? `. ${run.hot} wins in a row` : ''));
   const lh = C.lim.holds(run);
-  if (performance.now() > quipT) $('#note').textContent = road ? 'Move, merge or fuse your heroes. Then pick a road.' : run.trial && !B ? 'Here they come.' : rn ? 'Free spin! A line calls that ultimate.' : B && need2 - run.rush <= 3 && !run.rushN ? `${plural(Math.max(1, Math.ceil(need2 - run.rush)), 'kill')} to a free Rush spin.` : broke ? (B ? `${plural(Math.max(1, Math.ceil(need2 - run.rush)), 'kill')} to a free Rush spin.` : 'Out of coins. Time to fight.') : !run.spins ? (B ? 'A line calls that ultimate.' : 'Match 3 in a line.') : lh ? `Hold ${run.held.length}/${lh}. ${plural(run.nudges, 'nudge')} left.` : `${plural(run.nudges, 'nudge')} left.`;
+  if (performance.now() > quipT) $('#note').textContent = road && !run.spins ? (broke ? 'Out of coins. Onward to earn more.' : 'Take your time. Spin, merge, fuse.') : run.trial && !B ? 'Here they come.' : rn ? 'Free spin! A line calls that ultimate.' : B && need2 - run.rush <= 3 && !run.rushN ? `${plural(Math.max(1, Math.ceil(need2 - run.rush)), 'kill')} to a free Rush spin.` : broke ? (B ? `${plural(Math.max(1, Math.ceil(need2 - run.rush)), 'kill')} to a free Rush spin.` : road ? 'Out of coins. Onward to earn more.' : 'Out of coins. Time to fight.') : !run.spins ? (B ? 'A line calls that ultimate.' : 'Match 3 in a line.') : lh ? `Hold ${run.held.length}/${lh}. ${plural(run.nudges, 'nudge')} left.` : `${plural(run.nudges, 'nudge')} left.`;
   const bot = $('#bottom'), key = B ? 'b' + S().set.speed + userPause : road ? 'r' : 'p';
   if (bot.dataset.k !== key) { bot.dataset.k = key; bot.innerHTML = B ? `<div class="fightbar"><button class="btn sm" data-b="speed" aria-label="Battle speed ${S().set.speed} times">${S().set.speed}x</button><button class="btn sm" data-b="hold" aria-label="${userPause ? 'Resume' : 'Pause'} the fight">${A.icon(userPause ? 'play' : 'pause', 20)}</button></div>` : `<button class="btn ${road ? 'go' : 'teal'} start" data-b="${road ? 'road' : 'fight'}">${road ? A.icon('map', 20) + 'Onward' : 'Fight'}</button>`; }
 }
@@ -45,12 +45,12 @@ function quip(k, chance = 1) {
 }
 function drawHud() {
   const h = $('#hud'), n = C.rows(run) + 1;
-  if (!h.dataset.ok) { h.dataset.ok = 1; h.innerHTML = `<button class="wave" id="h-w" data-b="road"></button><span class="gap"></span><span class="stat hp" id="h-hp">${A.img('ui', 'heart', 26)}<span></span></span><span class="gap" style="max-width:8px"></span><span class="stat" id="h-c">${A.img('ui', 'coin', 26)}<span></span></span><span class="gap"></span><button class="ic" data-b="deck" aria-label="Deck and relics">${A.img('ui', 'deck', 36)}</button><button class="ic" data-b="pause" aria-label="Pause and settings">${A.icon('gear', 24)}</button>`; A.paint(h); }
+  if (!h.dataset.ok) { h.dataset.ok = 1; h.innerHTML = `<button class="wave" id="h-w" data-b="road"></button><span class="gap"></span><span class="stat hp" id="h-hp">${A.img('ui', 'heart', 26)}<span></span></span><span class="gap" style="max-width:8px"></span><button class="stat" id="h-c" data-b="purse">${A.img('ui', 'coin', 26)}<span></span></button><span class="gap"></span><button class="ic" data-b="deck" aria-label="Deck and relics">${A.img('ui', 'deck', 36)}</button><button class="ic" data-b="pause" aria-label="Pause and settings">${A.icon('gear', 24)}</button>`; A.paint(h); }
   { const e = $('#h-w'), x = run.tryOut ? 'Try out' : run.march ? 'March ' + run.march : `Act ${run.act + 1}<small>${Math.max(1, (run.node?.r ?? 0) + 1)}/${n}</small>${A.icon('map', 17)}`; if (e.dataset.h !== x) { e.dataset.h = x; e.innerHTML = x; e.setAttribute('aria-label', run.trial ? x : `Act ${run.act + 1}, step ${(run.node?.r ?? 0) + 1} of ${n}. Open the map`); e.disabled = !!run.trial; } }
-  for (const [id, v, lab] of [['#h-hp', run.hp, 'Wall health'], ['#h-c', run.coins, 'Coins']]) { const e = $(id), s = e.lastElementChild; e.setAttribute('aria-label', lab + ' ' + v); if (s.textContent !== String(v)) { if (s.textContent) { e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); } s.textContent = v; } }
+  for (const [id, v, lab] of [['#h-hp', run.hp, 'Wall health'], ['#h-c', run.coins, 'What coins, silver and scrolls are for. Coins']]) { const e = $(id), s = e.lastElementChild; e.setAttribute('aria-label', lab + ' ' + v); if (s.textContent !== String(v)) { if (s.textContent) { e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); } s.textContent = v; } }
 }
-// The next pair worth merging: a fresh hero, and the strongest one of the same class.
-const feedables = () => { const out = []; for (const z of ['bench', 'board']) run[z].forEach((u, i) => { if (!u || FORMS[u.f].star !== 1 || u.xp) return; let best = null, bp = -1; for (const y of ['board', 'bench']) run[y].forEach((v, j) => { if (!v || v === u || !C.canMerge(v, u)) return; if (FORMS[v.f].star === 1 && !v.xp && (y === 'bench' && z === 'board' || (y === z && j > i))) return; const p = FORMS[v.f].star * 100 + v.lv * 10 + v.xp + (y === 'board') * .5; if (p > bp) { bp = p; best = { z: y, i: j }; } }); if (best) out.push([{ z, i }, best]); }); return out; };
+// The next pair worth merging: a hero below 3 stars, and the strongest one of the same class. The weaker one is always the one used up.
+const feedables = () => { const out = []; for (const z of ['bench', 'board']) run[z].forEach((u, i) => { if (!u || FORMS[u.f].star > 2) return; const at = (v, y) => FORMS[v.f].star * 100 + v.lv * 10 + v.xp + (y === 'board') * .5, mine = at(u, z); let best = null, bp = -1; for (const y of ['board', 'bench']) run[y].forEach((v, j) => { if (!v || v === u || !C.canMerge(v, u)) return; const p = at(v, y); if (p < mine || p === mine && j > i) return; if (p > bp) { bp = p; best = { z: y, i: j }; } }); if (best) out.push([{ z, i }, best]); }); return out; };
 function drawOver() {
   const e = $('#over'), o = run.order, f = C.kings(run), sworn = C.oaths(run); let h = '';
   drawMe(); drawPal();
@@ -107,7 +107,7 @@ addEventListener('pointerdown', skipCut, true);
 function ultCut(f) {
   const G = GENS[f.g], t = performance.now(), top = G.rar === 'UR' || G.rar === 'SSR', gap = f.by === 'tap' ? 2500 : 6500;
   if (S().set.cuts && !calm() && t > cutLast + gap && !U.isOpen()) { cutLast = t; bigCut({ gen: f.g, zh: G.zh, small: G.name, name: G.ult.name, col: RAR[G.rar].col, full: top }); au.play(top ? 'fuse' : 'great'); return true; }
-  if (t > stripFree) { stripFree = t + 900; D.strip(f.g, G.ult.name, G.name); } else { const [x, y] = D.P(f.x, f.y); D.text(x, y - 90, G.ult.name, RAR[G.rar].col, 17, 1.1); } return false;
+  if (t > stripFree) { stripFree = t + 900; D.strip(f.g, G.ult.name, G.name); } else { D.text(f.x, f.y - 90, G.ult.name, RAR[G.rar].col, 17, 1.1); } return false;
 }
 // Sends effects to the screen. What belongs to a big picture waits until it has gone by.
 function send(list) { for (const f of list) { if (held.length || performance.now() < cutEnd) { held.push(f); continue; } if (f.t === 'cut' && ultCut(f)) { held.push({ ...f, shown: 1 }); continue; } fx1(f); } }
@@ -119,7 +119,7 @@ function flush() { const l = held; held = []; if (l[0]?.shown) fx1(l.shift()); s
 function refresh() { if (view !== 'game' || !run) return; if (!spinning) { drawMachine(); } drawControls(); drawHud(); drawCard(); drawOver(); tips(); }
 
 // ---------- events from the rules ----------
-function grant(id) { const s = S(); if (s.ach[id]) return; const a = ACH.find(x => x.id === id); s.ach[id] = 1; s.gems += a.s; news.push(['cup', a.name, `${a.desc}. +${a.s} jade.`]); au.play('ach'); U.toast(`<b>${a.name}</b>${a.desc}. +${a.s} jade`, 'gold', 3200); }
+function grant(id) { const s = S(); if (s.ach[id]) return; const a = ACH.find(x => x.id === id); s.ach[id] = 1; s.silver += a.s; news.push(['cup', a.name, `${a.desc}. +${a.s} silver.`]); au.play('ach'); U.toast(`<b>${a.name}</b>${a.desc}. +${a.s} silver`, 'gold', 3200); }
 // What owning more heroes is worth.
 // It runs when a summon has been shown, or when a run ends.
 function collect() { const g = S().gen, n = Object.keys(g).length; if (n >= 12) grant('col12'); if (n >= 24) grant('col24'); if (Object.keys(g).some(x => GENS[x].rar === 'UR')) grant('ur1'); if (Object.values(g).some(x => x > MM.PLUS)) grant('plus5'); }
@@ -129,7 +129,7 @@ function drain() {
   const s = S();
   for (const e of run.ev.splice(0)) {
     if (EV[e.ev]) grant(EV[e.ev]);
-    for (const q of SV.quest(e.ev, e.n)) { s.gems += q.s; s.scr++; au.play('ach'); U.toast(`<b>Daily quest complete</b>${q.text}. +${q.s} jade, +1 scroll`, 'gold', 3200); news.push(['cal', 'Daily quest complete', `${q.text}. +${q.s} jade and 1 scroll.`]); }
+    for (const q of SV.quest(e.ev, e.n)) { s.silver += q.s; s.scr++; au.play('ach'); U.toast(`<b>Daily quest complete</b>${q.text}. +${q.s} silver, +1 scroll`, 'gold', 3200); news.push(['cal', 'Daily quest complete', `${q.text}. +${q.s} silver and 1 scroll.`]); }
     if (e.ev === 'level') { if (e.data >= 10) grant('hunter10'); if (e.data >= 20) grant('hunter20'); }
     if (e.ev === 'line') s.stats.lines += e.n; if (e.ev === 'kill') s.stats.kills += e.n;
     if (e.ev === 'order') { s.stats.orders++; au.play('ach'); U.toast(`<b>Quest complete</b>${e.data.text}. +${e.data.hard ? 60 : 35} coins`); if (s.stats.orders >= 20) grant('orders20'); }
@@ -158,7 +158,7 @@ async function reelTo(k, from, to, ms, extra, skip) {
 }
 async function doSpin() {
   if (spinning) { spinning.skip.forEach(f => f()); return; }
-  if (U.isOpen() || view !== 'game' || run.phase === 'reward' || run.phase === 'over') return; if (run.phase === 'road') return DO.road();
+  if (U.isOpen() || view !== 'game' || run.phase === 'reward' || run.phase === 'over') return;
   const old = [...run.grid], om = [...run.mk]; const r = C.spin(run); if (!r) { au.play('no'); return; }
   hideTip(['spin', 'hold', 'nudge', 'rush']); S().stats.spins++; au.play('lever');
   for (const p of r.placed) if (p.at) D.hide.set(p.u.id, 1);
@@ -225,14 +225,14 @@ function drop(a, b) {
   if (!x || same(a, b)) return false;
   if (y && C.canMerge(y, x)) { doFeed(a, b); return true; }
   const swap = () => { if (C.move(run, a, b)) { au.play('land'); act(); } };
-  if (y && C.canFuse(x, y) && !B) { U.fuse(a, b, swap); return true; }
+  if (y && C.canFuse(x, y)) { U.fuse(a, b, swap); return true; }
   if (C.move(run, a, b)) { au.play('land'); act(); } else { au.play('no'); U.toast(`You can field ${C.lim.hands(run)} heroes. Swap one, or merge it.`); refresh(); } return true;
 }
 function doFeed(a, b, quiet) {
   const lv0 = C.at(run, b).lv, r = C.feed(run, a, b); if (!r) return; const [x, y] = D.slotXY(b), u = r.eater, st = FORMS[u.f].star;
   if (r.up) { au.play('up'); D.glow(x, y); } else { au.play('feed'); D.landed(x, y, 1); }
   // Every merge says how it went: plain, great, perfect or a wonder.
-  if (r.luck) { au.play(r.luck); D.glow(x, y, { great: '#9be08c', perfect: '#ffce4a', wonder: '#ff8fb0' }[r.luck]); D.jolt(r.luck === 'wonder' ? 10 : r.luck === 'perfect' ? 5 : 2); D.text(x, y - 104, { great: 'Great! Counts double', perfect: st > 2 ? 'Perfect! Full level' : 'Perfect! Full star', wonder: 'Wonder!' }[r.luck], { great: '#a9e8a0', perfect: '#ffce4a', wonder: '#ff8fb0' }[r.luck], r.luck === 'great' ? 18 : 23, 1.6); if (r.luck === 'wonder') { D.confetti(80); D.banner('Wonder merge', 'A full star and a new power', 1); } }
+  if (r.luck) { au.play(r.luck); D.glow(x, y, { great: '#9be08c', perfect: '#ffce4a', wonder: '#ff8fb0' }[r.luck]); D.jolt(r.luck === 'wonder' ? 10 : r.luck === 'perfect' ? 5 : 2); D.text(x, y - 104, { great: 'Great! Counts double', perfect: st > 2 && !r.up ? 'Perfect! Bonus level' : 'Perfect! Bonus star', wonder: 'Wonder!' }[r.luck], { great: '#a9e8a0', perfect: '#ffce4a', wonder: '#ff8fb0' }[r.luck], r.luck === 'great' ? 18 : 23, 1.6); if (r.luck === 'wonder') { D.confetti(80); D.banner('Wonder merge', 'A bonus star or level and a new power', 1); } }
   const lvUp = !r.up && u.lv > lv0; D.text(x, y - 78, r.up ? `${st} stars!` : lvUp ? `Level ${u.lv}! Stronger by ${13 * (u.lv - lv0)}%` : `${+u.xp.toFixed(1)} of ${C.need(u)}`, r.up || lvUp ? '#ffce4a' : '#a9e8a0', r.up || lvUp ? 20 : 17, 1.2);
   if (!quiet) act(); return r;
 }
@@ -247,7 +247,7 @@ cv.addEventListener('pointerup', e => release(e, true)); cv.addEventListener('po
 // The field can be played from the keyboard too: arrows move, Enter picks up and drops.
 cv.tabIndex = 0; cv.setAttribute('role', 'application'); cv.setAttribute('aria-label', 'Heroes on the field. Use the arrow keys to move and Enter to pick up or drop.');
 cv.addEventListener('blur', () => { ui.kbd = null; });
-cv.addEventListener('keydown', e => { const k = ui.kbd || { z: 'board', i: 0 }; let { z, i } = k; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(k); return; } const m = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -4, ArrowDown: 4 }[e.key]; if (!m) return; e.preventDefault(); if (z === 'board') { if (m === 1) i &= 3; else if (m === -1) i |= 4; else if (m < 0) { if (i & 3) i--; } else if ((i & 3) === 3) { z = 'bench'; i = i > 3 ? 0 : 2; } else i++; } else if (Math.abs(m) === 1) i = (i + m + 5) % 5; else if (m < 0) { z = 'board'; i = i < 2 ? 7 : 3; } ui.kbd = { z, i }; const u = C.at(run, ui.kbd); $('#card').setAttribute('aria-label', u ? FORMS[u.f].name : 'Empty place'); });
+cv.addEventListener('keydown', e => { const k = ui.kbd || { z: 'board', i: 0 }; let { z, i } = k; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(k); return; } const m = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -4, ArrowDown: 4 }[e.key]; if (!m) return; e.preventDefault(); if (z === 'board') { if (Math.abs(m) === 1) i = (i & 4) + ((i & 3) + m + 4) % 4; else if (i + m > 7) { z = 'bench'; i -= 4; } else i = Math.max(i & 3, i + m); } else if (Math.abs(m) === 1) i = (i + m + 5) % 5; else if (m < 0) { z = 'board'; i = 4 + Math.min(3, i); } ui.kbd = { z, i }; const u = C.at(run, ui.kbd); $('#card').setAttribute('aria-label', u ? FORMS[u.f].name : 'Empty place'); });
 
 // ---------- battle ----------
 function fight() {
@@ -267,18 +267,18 @@ function endFight() {
 // A march or a tryout is over: no map, no rewards to pick, straight to the result.
 function trialEnd() {
   const r = run, win = r.over.win; if (r.tryOut) { const g = r.tryOut; app.home(); return U.hero(g); }
-  const got = win ? MM.march.prize(r.march) : null, s = S(); if (win) { MM.march.won(r.march); s.silver += got.silver; s.gems += got.gems; s.scr += got.scr; for (const [n, id] of [[10, 'march10'], [30, 'march30'], [60, 'march60']]) if (s.march.n >= n) grant(id); D.confetti(100); au.play('fuse'); }
+  const got = win ? MM.march.prize(r.march) : null, s = S(); if (win) { MM.march.won(r.march); s.silver += got.silver; s.scr += got.scr; for (const [n, id] of [[10, 'march10'], [30, 'march30'], [60, 'march60']]) if (s.march.n >= n) grant(id); D.confetti(100); au.play('fuse'); }
   SV.persist(); U.marchEnd(r, win, got);
 }
 function finish() {
   const s = S(), o = run.over, k = run.stage + '-' + run.diff; let best = false; const had = { ...s.clears };
-  const k0 = SV.known(); s.stats.runs++; let gain = o.gems, scr = o.scrolls; for (const id of NEWR.slice(k0, SV.known())) news.push(['star', `New relic: ${RELICS[id].name}`, `${RELICS[id].desc} It can turn up from your next run.`]);
-  if (run.daily) { const d = s.daily[run.date] || { score: 0, win: false }; if (!s.daily[run.date]) gain += 10; if (o.score > d.score) best = true; s.daily[run.date] = { score: Math.max(d.score, o.score), win: d.win || o.win }; if (o.win) grant('daily'); }
+  const k0 = SV.known(); s.stats.runs++; let gain = o.silver, scr = o.scrolls; for (const id of NEWR.slice(k0, SV.known())) news.push(['star', `New relic: ${RELICS[id].name}`, `${RELICS[id].desc} It can turn up from your next run.`]);
+  if (run.daily) { const d = s.daily[run.date] || { score: 0, win: false }; if (!s.daily[run.date]) gain += 100; if (o.score > d.score) best = true; s.daily[run.date] = { score: Math.max(d.score, o.score), win: d.win || o.win }; if (o.win) grant('daily'); }
   else if (run.endless) { if (o.waves > (s.end[run.stage] || 0)) { best = true; s.end[run.stage] = o.waves; } if (o.waves >= 20) grant('endless20'); if (o.waves >= 40) grant('endless40'); }
   else { if (o.score > (s.best[k] || 0)) { best = true; s.best[k] = o.score; } }
   if (o.win) { s.stats.wins++; if (run.hp <= 3) grant('close'); if (run.stats.maxField <= 4) grant('small');
-    if (!run.daily) { if (!had[k]) { gain += 10 + run.stage * 3 + run.diff * 5; scr += 5; s.clears[k] = 1; if (run.diff === 0 && STAGES[run.stage + 1] && !(MM.DEMO && run.stage)) news.push(['play', STAGES[run.stage + 1].name + ' is open', STAGES[run.stage + 1].rule]); if (run.diff < 2) news.push(['cup', MM.DIFFS[run.diff + 1].name + ' unlocked', `A longer road through ${STAGES[run.stage].name}, with tougher enemies and more jade.`]); if (run.diff === 0) news.push(['redo', 'Endless unlocked', `A road without an end through ${STAGES[run.stage].name}.`]); s.last = { ...s.last, stage: run.diff === 0 && STAGES[run.stage + 1] ? run.stage + 1 : run.stage, diff: 0 }; }
-      if (run.depth > s.depth) { s.depth = run.depth; gain += 10 + run.depth * 2; news.push(['down', DEPTHS[run.depth] ? `Trial ${run.depth + 1} is open` : 'You beat every trial', DEPTHS[run.depth] ? DEPTHS[run.depth].desc : 'There is no Trial 11.']); if (s.depth >= 1) grant('depth1'); if (s.depth >= 5) grant('depth5'); if (s.depth >= 10) grant('depth10'); }
+    if (!run.daily) { if (!had[k]) { gain += 100 + run.stage * 30 + run.diff * 50; scr += 5; s.clears[k] = 1; if (run.diff === 0 && STAGES[run.stage + 1] && !(MM.DEMO && run.stage)) news.push(['play', STAGES[run.stage + 1].name + ' is open', STAGES[run.stage + 1].rule]); if (run.diff < 2) news.push(['cup', MM.DIFFS[run.diff + 1].name + ' unlocked', `A longer road through ${STAGES[run.stage].name}, with tougher enemies and more silver.`]); if (run.diff === 0) news.push(['redo', 'Endless unlocked', `A road without an end through ${STAGES[run.stage].name}.`]); s.last = { ...s.last, stage: run.diff === 0 && STAGES[run.stage + 1] ? run.stage + 1 : run.stage, diff: 0 }; }
+      if (run.depth > s.depth) { s.depth = run.depth; gain += 100 + run.depth * 20; news.push(['down', DEPTHS[run.depth] ? `Trial ${run.depth + 1} is open` : 'You beat every trial', DEPTHS[run.depth] ? DEPTHS[run.depth].desc : 'There is no Trial 11.']); if (s.depth >= 1) grant('depth1'); if (s.depth >= 5) grant('depth5'); if (s.depth >= 10) grant('depth10'); }
       if (run.diff === 1 && !Object.keys(had).some(c => c.endsWith('-1'))) news.push(['fight', 'Trials are open', 'Choose one when you start a campaign on Hard or Nightmare. Each trial adds a rule and pays more.']);
       grant('clear' + run.stage); if (run.diff === 1) grant('normal'); if (run.diff === 2) grant('hard'); if (STAGES.every((_, i) => s.clears[i + '-2'])) grant('hardall'); } }
   if (run.pal) { const due = SV.talksDue(run.pal); s.pals[run.pal] = (s.pals[run.pal] || 0) + Math.floor(o.waves / 2) + (o.win ? 3 : 0); if (SV.talksDue(run.pal) > due) news.push(['heart', `${MM.PALS[run.pal].short} wants to talk`, 'Open Friends from the main menu.']); }
@@ -286,8 +286,8 @@ function finish() {
   if (MM.DEMO && o.win && run.stage === 1 && !run.daily) news.push(['map', 'That was the end of the demo', 'Four more campaigns wait in the full game. Copy your save code from Settings to carry everything over.']);
   // The first run ends with enough scrolls for ten summons.
   if (s.stats.runs === 1) { scr = Math.max(10, scr); s.gift = 1; }
-  const silver = MM.march.journey(o.waves); s.silver += silver; s.gems += gain; s.scr += scr; s.run = null; SV.persist(); const n = [...news.filter(x => x[0] === 'heart' || x[0] === 'map'), ...news.filter(x => x[0] !== 'heart' && x[0] !== 'map')]; news = []; const rk = SV.rank(); if (rk > s.rk) { n.unshift(['up', `New rank: ${MM.RANKS[rk]}`, `You now deal ${rk * 6}% more damage in every campaign.`]); s.rk = rk; SV.persist(); au.play('rank'); } if (o.win) { D.confetti(140); au.play('fuse'); }
-  drawHud(); const r = run, show = () => { if (o.win) au.play('fuse'); U.over(r, { best, gems: gain, scr, silver, news: n }); }; o.win && !r.daily && !r.endless ? U.story(`g${r.stage}_win`, show) : show();
+  s.silver += gain; s.scr += scr; s.run = null; SV.persist(); const n = [...news.filter(x => x[0] === 'heart' || x[0] === 'map'), ...news.filter(x => x[0] !== 'heart' && x[0] !== 'map')]; news = []; const rk = SV.rank(); if (rk > s.rk) { n.unshift(['up', `New rank: ${MM.RANKS[rk]}`, `You now deal ${rk * 6}% more damage in every campaign.`]); s.rk = rk; SV.persist(); au.play('rank'); } if (o.win) { D.confetti(140); au.play('fuse'); }
+  drawHud(); const r = run, show = () => { if (o.win) au.play('fuse'); U.over(r, { best, silver: gain, scr, news: n }); }; o.win && !r.daily && !r.endless ? U.story(`g${r.stage}_win`, show) : show();
 }
 function loop(ts) {
   requestAnimationFrame(loop); const dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts; if (view === 'home' && !U.isOpen() && !document.hidden) MM.road.frame(dt, calm()); if (view !== 'game' || !run) return; clock += dt;
@@ -303,19 +303,20 @@ function loop(ts) {
 
 // ---------- tips: one at a time, each shown once ----------
 const TIPS = [
-  { id: 'jar', when: () => !!B && B.jars.some(j => B.t > j.t + .4), at: () => { const j = B.jars.find(j => B.t > j.t + .4); if (!j) return null; const [x, y] = D.P(j.x, j.y); return D.toPage(x, y - 34); }, text: 'A supply jar. Tap it to smash it: buns heal your heroes, a chest pays coins, wine fills their energy.' },
-  { id: 'glow', when: () => !!B && B.units.some(u => !u.dead && u.en >= 100), at: () => { const u = B.units.find(u => !u.dead && u.en >= 100); const [x, y] = D.P(u.x, u.y); return D.toPage(x, y - 92); }, text: 'A glowing hero is full of energy. Tap it for its ultimate. Anything that glows in a fight can be tapped.' },
+  { id: 'jar', when: () => !!B && B.jars.some(j => B.t > j.t + .4), at: () => { const j = B.jars.find(j => B.t > j.t + .4); if (!j) return null; return D.toPage(j.x, j.y - 34); }, text: 'A supply jar. Tap it to smash it: buns heal your heroes, a chest pays coins, wine fills their energy.' },
+  { id: 'glow', when: () => !!B && B.units.some(u => !u.dead && u.en >= 100), at: () => { const u = B.units.find(u => !u.dead && u.en >= 100); return D.toPage(u.x, u.y - 96); }, text: 'A glowing hero is full of energy. Tap it for its ultimate. Anything that glows in a fight can be tapped.' },
   { id: 'pal', when: () => !!B && run.pal && run.pw >= 100, at: () => $('#pal'), text: 'Your companion is ready. Tap their portrait to use their power.' },
   { id: 'gift', when: () => !B && C.giftReady(run) && run.fights === 0 && C.fielded(run) < 2, at: () => $('#gift'), get text() { return `${GENS[FORMS[C.units(run)[0]?.f]?.gen]?.name || 'Your leader'} is ready. Your next hero is free too. Tap here and pick one.`; } },
   { id: 'spin', when: () => !B && run.spins === 0 && !C.giftReady(run) && C.fielded(run), at: () => $('#spin'), text: 'Now spin. Three equal faces in a row, column or diagonal call that hero.' },
   { id: 'hold', when: () => run.spins > 0 && C.lim.holds(run) && mach.querySelector('.pair') && C.canSpin(run), at: () => mach.querySelector('.pair'), text: 'So close. Tap a tile to hold it, then spin again.' },
   { id: 'nudge', when: () => run.spins > 1 && run.nudges > 0, at: () => peeks[1], text: 'This row shows what comes next. Tap one to pull that reel down a step.' },
-  { id: 'feed', when: () => feedables().length > 0, at: () => { const p = feedables()[0][0]; return [...D.toPage(D.slotXY(p)[0], D.slotXY(p)[1] - 84)]; }, text: 'The same hero twice. Drag one onto the other to merge. Two merges make a star, and some merges turn out lucky.' },
+  { id: 'feed', when: () => feedables().length > 0, at: () => { const p = feedables()[0][0]; return [...D.toPage(D.slotXY(p)[0], D.slotXY(p)[1] - 84)]; }, text: 'The same hero twice. Drag one onto the other: two of the same make the next star. Some merges turn out lucky.' },
   { id: 'fuse', when: () => !B && !!$('#over .chip.fusec'), at: () => $('#over .chip.fusec'), text: 'Two different heroes with 3 stars can fuse into someone new and much stronger. Tap here to see who. The first fusion of a journey is free.' },
   { id: 'rush', when: () => !!B && run.rushN > 0, at: () => $('#spin'), text: 'Your kills earned a free Rush spin. A line in a fight calls that hero\'s ultimate at once, so spin now.' },
   { id: 'twist', when: () => !B && !!run.twist && !!$('#over .twist'), at: () => $('#over .twist'), text: 'This battle has a twist. Tap here to see what changes, then plan for it.' },
   { id: 'marks', when: () => !!mach.querySelector('.cell .mk'), at: () => mach.querySelector('.cell .mk').parentElement, text: 'A marked tile. It pays a bonus when it is part of a winning line.' },
-  { id: 'fight', when: () => !B && (run.spins > 2 || !C.canSpin(run)) && C.fielded(run), at: () => mach.querySelector('.start'), text: 'Ready when you are. You can keep spinning during the battle.' },
+  { id: 'road', when: () => !B && run.phase === 'road' && !spinning, at: () => mach.querySelector('.start'), text: 'No rush. Every stop makes spins cheap again, so spin, merge and fuse here for as long as you like. Tap Onward to open the map.' },
+  { id: 'fight', when: () => !B && run.phase === 'prep' && (run.spins > 2 || !C.canSpin(run)) && C.fielded(run), at: () => mach.querySelector('.start'), text: 'Ready when you are. You can keep spinning during the battle.' },
   { id: 'ult', when: () => !!B && run.ult >= 100, at: () => $('#me'), text: 'Your War Cry is ready. Tap your portrait to strike every enemy at once.' },
 ];
 let tip = null;
@@ -323,7 +324,7 @@ function tips() {
   // Step aside while a hero is selected; the tip comes back afterwards.
   if (tip && ui.sel) { tip = null; $('#tip').hidden = true; if (B) { userPause = false; drawControls(); } }
   if (tip || spinning || U.isOpen() || ui.sel || performance.now() < cutEnd || view !== 'game' || run.phase === 'reward' || run.trial && !B || D.hide.size && !B) { if (!tip && D.hide.size && !U.isOpen()) { clearTimeout(tips.h); tips.h = setTimeout(tips, 700); } return; }
-  const t = TIPS.find(t => !S().tips[t.id] && t.when()); if (!t || (B && !['nudge', 'feed', 'glow', 'ult', 'pal', 'rush'].includes(t.id))) return; const a = t.at(); if (!a) return;
+  const t = TIPS.find(t => !S().tips[t.id] && t.when()); if (!t || (B && !['nudge', 'feed', 'glow', 'ult', 'pal', 'rush', 'jar'].includes(t.id))) return; const a = t.at(); if (!a) return;
   tip = t; if (B) userPause = true; const e = $('#tip'); e.innerHTML = `${t.text}<br><button class="btn">Got it</button>`; $('#toasts').replaceChildren(); e.hidden = false; placeTip(a); drawControls();
 }
 function placeTip(a) {
@@ -337,9 +338,9 @@ $('#tip').addEventListener('click', e => { if (e.target.closest('.btn')) { au.pl
 function home() {
   const other = SV.takeWaiting(); if (other) { SV.S = other; SV.store(); app.settings(); U.toast('Progress from your other device is loaded'); }
   view = 'home'; B = null; run = null; ui.sel = ui.drag = null; held = []; skipCut(); D.clear(); $('#tip').hidden = true; tip = null; $('#game').hidden = true; $('#home').hidden = false; au.mode('calm');
-  const s = S(), r = s.run, M = MM.march, buy = UPS.filter(u => (s.ups[u.id] || 0) < u.max && s.gems >= u.cost[s.ups[u.id] || 0]).length, daily = !s.daily[SV.day()] && s.stats.runs > 0, known = s.stats.runs > 0;
+  const s = S(), r = s.run, M = MM.march, buy = UPS.filter(u => (s.ups[u.id] || 0) < u.max && s.silver >= u.cost[s.ups[u.id] || 0]).length, daily = !s.daily[SV.day()] && s.stats.runs > 0, known = s.stats.runs > 0;
   const dot = (n, what) => n ? `<span class="dot" aria-label="${n} ${what}">${n > 99 ? '99+' : n}</span>` : '', t = (k, n, d, pic = k) => `<button class="btn tile" data-m="${k}">${A.img('ui', pic, 40)}${n}${d || ''}</button>`, rk = SV.rank(), pay = (k, n, what) => `<span aria-label="${n} ${what}">${A.img('ui', k, 24)}${D.fmt(n)}</span>`;
-  M.begin(); $('#purse').innerHTML = `<button class="rankb" data-m="awards" aria-label="Rank: ${MM.RANKS[rk]}. ${Math.round(U.rankK() * 100)}% to the next rank">${U.badge(rk)}<span class="bar"><i style="width:${U.rankK() * 100}%"></i></span></button><span class="purse">${pay('silver', s.silver, 'silver')}${pay('gem', s.gems, 'jade')}${pay('scroll', s.scr, 'scrolls')}</span>`; A.paint($('#purse'));
+  M.begin(); $('#purse').innerHTML = `<button class="rankb" data-m="awards" aria-label="Rank: ${MM.RANKS[rk]}. ${Math.round(U.rankK() * 100)}% to the next rank">${U.badge(rk)}<span class="bar"><i style="width:${U.rankK() * 100}%"></i></span></button><button class="purse" data-m="purse">${pay('silver', s.silver, 'silver')}${pay('scroll', s.scr, 'scrolls')}${A.icon('help', 19)}</button>`; A.paint($('#purse'));
   $('#menu').innerHTML = `${known ? `<div class="marchbar"><button class="chestb" data-m="chest" id="chest"></button><button class="btn sm marchb" data-m="march">${A.img('ui', 'fight', 34)}<span>March ${M.next()}<small>${M.open(M.next()) ? STAGES[M.region(M.next())].name : 'Road closed'}</small></span></button></div>` : ''}
     <button class="btn go big ${r ? 'two' : ''}" data-m="${r ? 'resume' : 'play'}">${r ? `Continue<small>Act ${r.act + 1}, step ${(r.node?.r ?? 0) + 1}</small>` : known ? 'Campaign' : 'Play'}</button>${r ? '<button class="btn again" data-m="play">New campaign</button>' : ''}
     <button class="btn half violet" data-m="summon">${A.img('ui', 'scroll', 40)}Summon${dot(s.scr, 'scrolls')}</button><button class="btn half teal" data-m="heroes">${A.img('ui', 'heroes', 40)}Heroes${dot(Object.keys(s.news).length, 'new heroes')}</button>
@@ -354,7 +355,7 @@ function poster() {
   const s = S(), best = [...s.team].sort((a, b) => SV.might(b) - SV.might(a)), lead = SV.leader(), list = !s.first ? ['guanyu', 'zhaoyun', 'lubu', 'diaochan', 'sunshangxiang'] : [lead, ...best.filter(g => g !== lead)];
   const side = innerWidth > innerHeight && innerHeight <= 520; MM.road.set({ team: list, region: MM.march.region(MM.march.next()), n: MM.march.next(), side, top: $('.title').getBoundingClientRect().bottom, bottom: side ? innerHeight - 6 : $('#menu').getBoundingClientRect().top }); MM.road.frame(0, calm());
 }
-const MENU = { play: () => { const first = done => S().first ? done() : U.first(done); !S().stats.runs && !S().run ? U.story('intro', () => first(() => app.begin({ stage: 0, diff: 0, pal: null, ups: S().ups }))) : first(() => U.setup()); }, chest: () => U.march(true), march: () => MM.march.open(MM.march.next()) ? app.march() : U.march(), summon: () => U.summon(), heroes: () => U.heroes(), resume: () => { const r = SV.cleanRun(S().run); if (!r) { S().run = null; U.toast('That journey could not be opened, so it was closed'); return home(); } show(r); }, daily: () => U.daily(), ups: () => U.upgrades(), crew: () => U.crew(), book: () => U.book(), awards: () => U.awards(), settings: () => U.settings(), help: () => U.help() };
+const MENU = { play: () => { const first = done => S().first ? done() : U.first(done); !S().stats.runs && !S().run ? U.story('intro', () => first(() => app.begin({ stage: 0, diff: 0, pal: null, ups: S().ups }))) : first(() => U.setup()); }, purse: () => U.purse(), chest: () => U.march(true), march: () => MM.march.open(MM.march.next()) ? app.march() : U.march(), summon: () => U.summon(), heroes: () => U.heroes(), resume: () => { const r = SV.cleanRun(S().run); if (!r) { S().run = null; U.toast('That journey could not be opened, so it was closed'); return home(); } show(r); }, daily: () => U.daily(), ups: () => U.upgrades(), crew: () => U.crew(), book: () => U.book(), awards: () => U.awards(), settings: () => U.settings(), help: () => U.help() };
 $('#gear').innerHTML = A.icon('gear', 26);
 // The painted title. The plain word stays until it has loaded.
 { const i = new Image(); i.alt = 'Gatespin'; i.onload = () => { A.word = i; $('.title h1').replaceChildren(i); if (view === 'home') poster(); }; i.src = A.src('logo'); }
@@ -383,7 +384,7 @@ const app = MM.app = {
   skill: i => { C.takeSkill(run, i); au.play('up'); drain(); save(); U.close(); refresh(); U.next(); },
   checkRank: done => { const r = SV.rank(); if (r > S().rk) { S().rk = r; SV.persist(); U.rankUp(r, done); } }, refresh: () => { if (view === 'home') { if (!U.isOpen()) home(); } else refresh(); }, save, home: () => { if (view === 'game') save(); home(); },
   settings: () => { au.set(S().set); document.body.classList.toggle('calm', S().set.calm); },
-  begin: o => { const old = SV.cleanRun(S().run); if (old && !old.daily) { C.endWave(old, { win: false }); S().gems += old.over.gems; U.toast(`+${old.over.gems} jade from your last journey`); } const n = S().stats.runs, r = C.newRun({ rank: o.daily ? 0 : SV.rank(), omens: true, feat: o.daily ? 99 : n, known: o.daily ? NEWR.length : SV.known(), ...(o.daily ? {} : { team: SV.teamMap(), plus: SV.plusMap(), lvl: S().lv, lead: SV.leader() }), ...o }); if (o.date) r.date = o.date; S().run = null; const id = `g${r.stage}_in`, go = () => { show(r); save(); }; const fresh = o.daily ? [] : FEATS.filter(f => f.at === n); const on = () => r.stage && !o.daily && !o.endless ? U.story(id, go) : go(); fresh.length ? U.feat(fresh, on) : on(); },
+  begin: o => { const old = SV.cleanRun(S().run); if (old && !old.daily) { C.endWave(old, { win: false }); S().silver += old.over.silver; S().scr += old.over.scrolls; U.toast(`<b>Your last journey is over</b>+${old.over.silver} silver, +${plural(old.over.scrolls, 'scroll')}`); } const n = S().stats.runs, r = C.newRun({ rank: o.daily ? 0 : SV.rank(), omens: true, feat: o.daily ? 99 : n, known: o.daily ? NEWR.length : SV.known(), ...(o.daily ? {} : { team: SV.teamMap(), plus: SV.plusMap(), lvl: S().lv, lead: SV.leader() }), rate: MM.march.rate().silver, ...o }); if (o.date) r.date = o.date; S().run = null; const id = `g${r.stage}_in`, go = () => { show(r); save(); }; const fresh = o.daily ? [] : FEATS.filter(f => f.at === n); const on = () => r.stage && !o.daily && !o.endless ? U.story(id, go) : go(); fresh.length ? U.feat(fresh, on) : on(); },
   take: i => { const r = C.choose(run, i); if (!r) return; if (r.o?.t === 'relic') S().relics[r.o.id] = 1; if (r.placed?.at) arriveFx(r.placed, [200, 420]); U.close(); if (run.phase === 'reward') { drain(); save(); refresh(); return U.next(); } if (r.o?.t === 'omen') D.banner(MM.OMENS[r.o.id].name, MM.OMENS[r.o.id].desc, 1); if (run.found) { S().relics[run.found] = 1; U.toast(`<b>${RELICS[run.found].name}</b>${RELICS[run.found].desc}`, 'gold', 3000); delete run.found; } act(); setTimeout(() => view === 'game' && !U.isOpen() && run.phase === 'road' && U.next(), r.placed?.at && !calm() ? 1100 : r.o?.t === 'omen' && !calm() ? 1200 : 60); },
   gift: f => { const r = C.takeGift(run, f); if (!r) return; hideTip(['gift']); au.play('gift'); arriveFx(r, centre($('#gift'))); act(); },
   giveUp: () => { B = null; if (run.trial) { const t = run.tryOut; home(); return t && U.hero(t); } run.gaveUp = true; au.mode('calm'); C.endWave(run, { win: false }); drain(); finish(); },
@@ -393,13 +394,13 @@ const app = MM.app = {
 // Marches start by themselves.
 const go1 = () => setTimeout(() => view === 'game' && run?.trial && !B && fight(), calm() ? 300 : 900);
 const DO = {
-  fight, road: () => { if (B || run.trial || run.phase === 'reward') return; au.play('tap'); ui.sel = null; U.road(run.phase !== 'road'); }, fuse: () => { au.play('tap'); const s = ui.sel; ui.sel = null; U.fuse(s); }, speed: () => { S().set.speed = S().set.speed % 3 + 1; au.play('tap'); SV.persist(); drawControls(); }, hold: () => { userPause = !userPause; au.play('tap'); drawControls(); }, deck: () => U.deck(), pause: () => U.pause(), wave: () => U.wave(), kings: () => U.kings(), pal: () => { if (B && !ending && run.pw >= 100) return partner(); au.play('tap'); U.pal(); }, me: () => { if (B && !ending && run.ult >= 100) return overdrive(); au.play('tap'); U.hunter(); }, feedall: feedAll,
+  fight, road: () => { if (B || run.trial || run.phase === 'reward') return; au.play('tap'); ui.sel = null; U.road(run.phase !== 'road'); }, fuse: () => { au.play('tap'); const s = ui.sel; ui.sel = null; U.fuse(s); }, speed: () => { S().set.speed = S().set.speed % 3 + 1; au.play('tap'); SV.persist(); drawControls(); }, hold: () => { userPause = !userPause; au.play('tap'); drawControls(); }, deck: () => U.deck(), purse: () => U.purse(), pause: () => U.pause(), wave: () => U.wave(), kings: () => U.kings(), pal: () => { if (B && !ending && run.pw >= 100) return partner(); au.play('tap'); U.pal(); }, me: () => { if (B && !ending && run.ult >= 100) return overdrive(); au.play('tap'); U.hunter(); }, feedall: feedAll,
   mergehelp: () => { au.play('tap'); U.merge(); }, repow: b => { if (C.rerollPower(run, ui.sel, +b.dataset.i)) { au.play('lever'); act(); } else au.play('no'); },
   unsel: () => { ui.sel = null; refresh(); }, sell: () => { const v = C.sell(run, ui.sel); ui.sel = null; au.play('coin'); U.toast(`Sold for ${v} coins`); act(); },
 };
 $('#game').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || U.isOpen()) return; au.boot();
-  if (b.dataset.b) { if (!ending || ['pause', 'deck', 'speed'].includes(b.dataset.b)) { if (ending && b.dataset.b !== 'speed') return; if (['deck', 'pause', 'wave', 'kings'].includes(b.dataset.b)) au.play('tap'); DO[b.dataset.b](b); } return; }
+  if (b.dataset.b) { if (!ending || ['pause', 'deck', 'speed'].includes(b.dataset.b)) { if (ending && b.dataset.b !== 'speed') return; if (['deck', 'pause', 'wave', 'kings', 'purse'].includes(b.dataset.b)) au.play('tap'); DO[b.dataset.b](b); } return; }
   if (b.id === 'spin') return doSpin(); if (ending) return;
   if (b.id === 'gift') { if (C.giftReady(run) && !spinning) { hideTip(['gift']); U.gift(); } return; }
   if (b.dataset.n != null) return doNudge(+b.dataset.n);

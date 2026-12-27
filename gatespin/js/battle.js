@@ -1,6 +1,6 @@
 // Real time battle on a fixed 400 x 350 field: x runs across four lanes, y from where enemies enter (0) to the wall (348).
 // Heroes hold two rows, you dash between enemies and ghost soldiers march out to meet them.
-// step() advances the rules; js/draw.js shows this field from the side, like an old arcade fighter.
+// step() advances the rules; js/draw.js draws it.
 (() => {
 const MM = globalThis.MM;
 const { FORMS, FAM, MONS, STAGES, DIFFS, GENS } = MM, C = MM.core;
@@ -10,7 +10,7 @@ const colX = c => 50 + 100 * (c % 4) + (c < 4 ? -8 : 8), rowY = c => ROW[c < 4 ?
 const lane = x => Math.max(0, Math.min(3, Math.floor(x / 100)));
 
 // Tuned with tools/bots.js so that most waves threaten the wall without ending the run.
-const HPK = 1.5, DMGK = 1, G0 = 1.21, BUMP = .8, SPD = 1.6, RUN = 1.2, EN = 4.6; // toughness, damage, growth per wave, extra early on, walking speed, runners, energy a second
+const HPK = 2.15, DMGK = 1, G0 = 1.24, BUMP = .8, CROWD = 1.7, SPAN = 21, SPD = 1.3, RUN = 1.2, EN = 4.6; // toughness, damage, growth per wave, extra early on, how many come, over how many seconds, walking speed, runners, energy a second
 // Heroes leap ahead when their first stars arrive, so waves 4 to 10 are a little tougher than the curve alone.
 const bump = w => 1 + BUMP * Math.exp(-((w - 7) ** 2) / 10);
 function growth(w) { return bump(w) * (1 + (w - 1) * .2) * Math.pow(G0, w - 1) * (w > 9 ? Math.pow(1.07, w - 9) : 1) * (w > 20 ? Math.pow(1.05, w - 20) : 1); }
@@ -18,8 +18,8 @@ function growth(w) { return bump(w) * (1 + (w - 1) * .2) * Math.pow(G0, w - 1) *
 function plan(run, B) {
   const w = C.lvl(run), kind = C.waveKind(run), S = STAGES[run.stage];
   const list = [];
-  let budget = (6 + w * 2.2) * ({ swarm: 1.8, giants: .5 }[run.twist] || 1) * (kind === 'elite' ? 1.12 : kind === 'boss' ? .55 : 1);
-  budget = Math.min(budget, run.twist === 'swarm' ? 74 : 45);
+  let budget = (6 + w * 2.2) * CROWD * ({ swarm: 1.8, giants: .5 }[run.twist] || 1) * (kind === 'elite' ? 1.12 : kind === 'boss' ? .55 : 1);
+  budget = Math.min(budget, run.twist === 'swarm' ? 126 : 76);
   const tbl = {};
   for (const k in MONS) { const g = MONS[k]; if (!g.boss && w + run.stage >= g.from) tbl[k] = g.w * (S.like.includes(k) ? 2 : 1); }
   // Each wave leans on one mon, so waves feel different from each other.
@@ -33,7 +33,7 @@ function plan(run, B) {
   }
   if (run.twist === 'gold') list.splice(Math.floor(list.length / 2), 0, { k: 'thief', gold: 1 });
   if (kind === 'elite') { const pool = Object.keys(tbl).filter(k => MONS[k].c > 1.4 && !MONS[k].thief); for (let i = 0; i < 1 + Math.floor(w / 10); i++) list.splice(2 + i * 3, 0, { k: C.pick(B, pool), elite: 1 }); }
-  const span = (9 + Math.min(9, w * .5)) * (run.twist === 'swarm' ? 1.15 : 1);
+  const span = (SPAN + Math.min(12, w * .6)) * (run.twist === 'swarm' ? 1.15 : 1);
   list.forEach((e, i) => { e.t = 0.4 + span * (i / Math.max(1, list.length)) + C.rnd(B) * .7; });
   if (kind === 'boss') list.push({ k: C.bossOf(run), t: 2 });
   return list.sort((a, b) => a.t - b.t);
@@ -55,12 +55,12 @@ function start(run) {
   B.queue = plan(run, B); B.total = B.queue.length; const L = C.lvl(run);
   B.hpK = growth(L) * C.wavePower(run) * (1 + C.M(run, 'monHp')) * HPK * ({ swarm: .52, giants: 1.9, stampede: .85 }[run.twist] || 1);
   B.dmgK = (1 + (L - 1) * .12) * Math.pow(1.075, L - 1) * Math.pow(1.05, Math.max(0, L - 20)) * STAGES[run.stage].pow * (run.daily ? 1.1 : DIFFS[run.diff].dmg) * DMGK * (1 + C.M(run, 'monDmg')) * ({ swarm: .6, giants: 1.5 }[run.twist] || 1);
-  B.hz = 6; B.jars = jars(B);
-  sync(B, true);
+  B.hz = 6;
+  sync(B, true); B.jars = jars(B);
   let sh = 0; for (const u of B.units) sh = Math.max(sh, u.s.shieldAll);
   for (const u of B.units) u.shield = u.max * (sh + u.s.shield);
   run.fallen = [];
-  B.me = { x: 200, y: 263, cd: .5, act: 0, s: null, f: 'you', to: null }; B.shades = [];
+  B.me = { x: 200, y: WALL - 14, cd: .5, act: 0, s: null, f: 'you', to: null }; B.shades = [];
   run.shades.slice(0, C.lim.shades(run)).forEach((d, i, a) => { const x = 200 + (i - (a.length - 1) / 2) * 74, u = { shade: 1, k: d.k, d, f: 'shade', x, y: WALL - 6, hx: x, cell: 0, hp: 0, max: 1, dead: true, back: .8 + i * .4, act: 0, hurt: 0, shield: 0, rev: false, cd: .5, stun: 0 }; B.shades.push(u); });
   return B;
 }
@@ -102,9 +102,13 @@ function spawn(B, k, o = {}) {
 
 // Every blow that lands soon after the last one adds to the hit counter. Each fifty in one go fills War Cry a little.
 function hits(B, g) { if (B.t - B.hitT > 1.3) B.hits = 0; B.hitT = B.t; if (++B.hits % 50 === 0) { C.charge(B.run, 5); B.fx.push({ t: 'hits', x: g.x, y: g.y, n: B.hits }); } }
-// Supply jars stand between the lines. Tapping one smashes it: buns heal, a chest pays, wine fills energy.
+// Supply jars drop where no hero stands in the way, and never in the last lane: the portraits hang over it. Tapping one smashes it: buns heal, a chest pays, wine fills energy.
 const JAR = { buns: 5, loot: 3, wine: 2 };
-function jars(B) { const q = { rs: B.rs ^ 0x2b7e }, n = 1 + (C.rnd(q) < .45 ? 1 : 0), l = C.ri(q, 4); return Array.from({ length: n }, (_, i) => ({ id: i + 1, k: C.weighted(q, JAR), x: ((l + i * 2) % 4) * 100 + 50, y: 122 + C.rnd(q) * 44, t: 1.5 + i * 5 + C.rnd(q) * 2 })); }
+function jars(B) {
+  const q = { rs: B.rs ^ 0x2b7e }, n = 1 + (C.rnd(q) < .45 ? 1 : 0), taken = l => B.units.some(u => u.y < ROW[1] && Math.abs(u.x - l * 100 - 50) < 60);
+  const lanes = [0, 1, 2].map(l => [taken(l) + C.rnd(q) * .9, l]).sort((a, b) => a[0] - b[0]);   // open lanes first
+  return lanes.slice(0, n).map(([, l], i) => ({ id: i + 1, k: C.weighted(q, JAR), x: l * 100 + 50, y: (taken(l) ? 62 : 118) + C.rnd(q) * 18, t: 1.5 + i * 5 + C.rnd(q) * 2 }));
+}
 function smash(B, id) {
   const j = B.jars.find(j => j.id === id && B.t >= j.t); if (!j || B.done) return false; B.jars = B.jars.filter(q => q !== j); const run = B.run, n = 4 + Math.floor(C.lvl(run) / 4);
   if (j.k === 'buns') for (const u of alive(B)) u.hp = Math.min(u.max, u.hp + u.max * .15); if (j.k === 'loot') run.coins += n; if (j.k === 'wine') for (const u of alive(B)) u.en = Math.min(100, u.en + 20);
@@ -219,7 +223,7 @@ function actUnit(B, u, us) {
 function actMe(B) {
   const m = B.me, st = C.hunterStats(B.run), s = m.s = { ...st, leech: 0, shatter: 0, zap: 0, again: 0, midas: 0, stun: 0, freeze: 0, vuln: 0, knock: 0, pierce: 0, chain: 0 };
   if (m.act > 0) m.act -= DT; m.cd -= DT * s.spd * (B.slowAll > 0 ? .7 : 1);
-  const g = foes(B).filter(g => g.y > 24).sort((a, b) => b.y - a.y)[0], tx = g ? g.x + (m.x < g.x ? -1 : 1) * (g.r + 9) : 200, ty = g ? g.y + 5 : 263;
+  const g = foes(B).filter(g => g.y > 24).sort((a, b) => b.y - a.y)[0], tx = g ? g.x + (m.x < g.x ? -1 : 1) * (g.r + 9) : 200, ty = g ? g.y + 5 : WALL - 14;
   const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy), v = (g ? 620 : 260) * DT;
   if (g && m.cd > .12) return; // stays where the last strike ended until the next one is ready
   if (d > v) { m.x += dx / d * v; m.y += dy / d * v; m.dash = 1; } else { m.x = tx; m.y = ty; m.dash = 0; }

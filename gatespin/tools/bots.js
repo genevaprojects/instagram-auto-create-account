@@ -80,11 +80,11 @@ function shopDo(run, skill) {
   C.leave(run); }
 function pickAnswer(run) { const ok = MM.EVENTS[run.tale].o.map((o, i) => C.canAnswer(run, o) ? i : -1).filter(i => i >= 0); return ok.length ? ok[C.ri(run, ok.length)] : 0; }
 function play(o, skill) {
-  const run = C.newRun({ pal: 'wren', ...o }); let secs = 0;
+  const run = C.newRun({ pal: 'wren', ...o }); let secs = 0, ff = null;
   for (let g = 0; g < 900 && run.phase !== 'over'; g++) {
     if (run.phase === 'reward' && run.raise) { const best = skill ? run.raise.findIndex(k => MM.MONS[k].boss) : 0; C.takeShade(run, best < 0 ? (run.raise.findIndex(k => run.shades.some(s => s.k === k)) + 1 || 1) - 1 : best); continue; }
     if (run.phase === 'reward' && run.picks) { C.takeSkill(run, C.ri(run, run.skillOpts.length)); continue; }
-    if (run.phase === 'road') { C.walk(run, pickRoad(run, skill)); continue; }
+    if (run.phase === 'road') { spins(run, skill, skill && run.fights > 1 ? Math.min(100, run.fights * 12) : 0); tidy(run, skill); C.walk(run, pickRoad(run, skill)); continue; }
     if (run.phase === 'reward' && run.camp) { campDo(run, skill); continue; }
     if (run.phase === 'reward' && run.shop) { shopDo(run, skill); continue; }
     if (run.phase === 'reward' && run.tale) { C.answer(run, pickAnswer(run)); continue; }
@@ -97,13 +97,13 @@ function play(o, skill) {
       B.step(b); b.fx.length = 0;
       // Rush spins are used at once by careful players and now and then by casual ones.
       if (run.rushN && !b.done && n % (skill ? 20 : 110) === 0 && b.mons.length) { run.held = []; if (skill) for (const h of goodHolds(run)) C.toggleHold(run, h); const q = C.spin(run); if (q) { B.cast(b, q); tidy(run, skill); B.sync(b); } } }
-    secs += b.t; run.ev.length = 0;
+    secs += b.t; run.ev.length = 0; if (ff == null && run.stats.fused) ff = run.wave;
     C.endWave(run, b.done || { win: false });
     if (process.env.V) console.log(run.act + 1, run.wave, run.node.k, run.hp, run.coins, b.t.toFixed(0), run.board.map(u => u ? u.f + (u.lv ? '+' + u.lv : '') : '-').join(' '));
     if (run.endless && run.wave > 90) break;
   }
   const all = Object.values(run.stats.dmg).reduce((a, b) => a + b, 0) || 1;
-  return { you: (run.stats.dmg.you || 0) / all, sh: (run.stats.dmg.shade || 0) / all, win: run.over && run.over.win, w: run.over ? run.over.waves : run.wave, secs, run };
+  return { you: (run.stats.dmg.you || 0) / all, sh: (run.stats.dmg.shade || 0) / all, win: run.over && run.over.win, w: run.over ? run.over.waves : run.wave, secs, ff, run };
 }
 module.exports = { play, goodHolds, goodNudge };
 
@@ -124,8 +124,8 @@ if (require.main === module) {
   MM.DAILY.forEach((d, i) => { for (const skill of [0, 1]) jobs.push([`daily ${d.id}+${MM.DAILY[(i + 3) % 7].id} s${i % 3 + 1} ${skill ? 'careful' : 'casual'}`, { stage: i % 3, diff: 1, ups: {}, team: map(some), daily: [d.id, MM.DAILY[(i + 3) % 7].id] }, skill]); });
   jobs.push(['endless end careful', { endless: true, ups: full, rank: 4, lvl: L(45), team: map(end), plus: up(end, 5) }, 1]);
   if (process.argv[3]) { const re = new RegExp(process.argv[3]); jobs.splice(0, jobs.length, ...jobs.filter(j => re.test(j[0]))); }
-  const go = ([label, o, skill]) => { let w = 0, wv = 0, fu = 0, fi = 0, s = 0, ln = 0, st = 0, yo = 0, sh = 0; for (let i = 0; i < N; i++) { const r = play({ ...o, seed: label + i }, skill); w += r.win ? 1 : 0; fu += r.run.stats.fused || 0; fi += r.run.fights; yo += r.you; sh += r.sh; wv += r.w; s += r.secs; ln += r.run.stats.lines / Math.max(1, r.run.stats.spins); st += r.run.over ? r.run.over.gems : 0; }
-    return label.padEnd(30) + ' win ' + String(Math.round(100 * w / N)).padStart(3) + '%  steps ' + (wv / N).toFixed(1).padStart(4) + '  battle min ' + (s / N / 60).toFixed(1).padStart(4) + '  lines/spin ' + (ln / N).toFixed(2) + '  gems ' + (st / N).toFixed(0) + '  you ' + (100 * yo / N).toFixed(0) + '% shades ' + (100 * sh / N).toFixed(0) + '%  fights ' + (fi / N).toFixed(1) + '  fused ' + (fu / N).toFixed(1); };
+  const go = ([label, o, skill]) => { let ff = 0, fw = 0, sp = 0, w = 0, wv = 0, fu = 0, fi = 0, s = 0, ln = 0, st = 0, yo = 0, sh = 0; for (let i = 0; i < N; i++) { const r = play({ ...o, seed: label + i }, skill); w += r.win ? 1 : 0; fu += r.run.stats.fused || 0; fi += r.run.fights; sp += r.run.stats.spins; if (r.ff != null) { fw++; ff += r.ff; } yo += r.you; sh += r.sh; wv += r.w; s += r.secs; ln += r.run.stats.lines / Math.max(1, r.run.stats.spins); st += r.run.over ? r.run.over.silver : 0; }
+    return label.padEnd(30) + ' win ' + String(Math.round(100 * w / N)).padStart(3) + '%  steps ' + (wv / N).toFixed(1).padStart(4) + '  battle min ' + (s / N / 60).toFixed(1).padStart(4) + '  lines/spin ' + (ln / N).toFixed(2) + '  silver ' + (st / N).toFixed(0) + '  you ' + (100 * yo / N).toFixed(0) + '% shades ' + (100 * sh / N).toFixed(0) + '%  fights ' + (fi / N).toFixed(1) + '  fused ' + (fu / N).toFixed(1) + '  first fuse ' + (ff / Math.max(1, fw)).toFixed(1) + ' in ' + Math.round(100 * fw / N) + '%  spins ' + (sp / N).toFixed(0); };
   if (process.send) process.on('message', i => { if (i < 0) process.exit(); process.send([i, go(jobs[i])]); });
   else {
     const out = []; let next = 0, left = jobs.length;

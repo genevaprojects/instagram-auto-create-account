@@ -1,8 +1,8 @@
 # Gatespin
 
-A browser game set in the Three Kingdoms. You sweep a stable, and a bronze toad with a slot machine for a mouth picks you to put the empire back together. Spin to call heroes onto the field, merge them, fuse two of them into a new mythic hero, and pick your road through a campaign of three acts. Between campaigns your team marches on by itself and fills a chest. Works on phones and computers, in a browser or as an app, with no internet.
+A browser game set in the Three Kingdoms. You sweep a stable, and a bronze toad with a slot machine for a mouth picks you to put the empire back together. Spin to call heroes onto the field, merge doubles into the next star, fuse two of them into a new mythic hero, and pick your road through a campaign of three acts. Between campaigns your team marches on by itself and fills a chest. Works on phones and computers, in a browser or as an app, with no internet.
 
-The 24 heroes and 15 mythic heroes come from the history and old tales of the Three Kingdoms (R, SR, SSR, UR and Mythic). Scrolls, earned only by playing, find more of them. All designs, art, companions and story are original.
+The 24 heroes and 15 mythic heroes come from the history and old tales of the Three Kingdoms (R, SR, SSR, UR and Mythic). Two things last between journeys: silver trains the army, scrolls summon new heroes. Both are earned only by playing. All designs, art, companions and story are original.
 
 ## Play it locally
 
@@ -20,7 +20,7 @@ Then open http://localhost:8000.
 | `js/generals.js` | The 24 heroes and 15 fusions: rarity, role, kingdoms, oaths, what each star does, ultimates, which rule arrives in which journey |
 | `js/world.js` | The world: companions, story scenes, talks, places, encounters, lore |
 | `js/core.js` | Rules: the map, reels, merging, fusing, kingdoms, oaths, camp, merchant, ghost soldiers, rewards. No page code |
-| `js/battle.js` | The real time fight, on a field of four lanes. No page code. `js/draw.js` turns that field on its side for the arcade view |
+| `js/battle.js` | The real time fight, on a field of four lanes. No page code. `js/draw.js` draws it |
 | `js/art.js`, `js/draw.js` | Loads the painted characters, places, map, title and menu icons in `art`, and draws the effects and small icons in code. Until a picture has loaded, a plain dark figure stands in for it |
 | `js/poses.js`, `tools/poses.py` | Where each figure stands in its three pose sheet (`art/act-*.webp`: ready, strike, fall), and the tool that cuts new sheets |
 | `js/audio.js` | Sound and music, made in code |

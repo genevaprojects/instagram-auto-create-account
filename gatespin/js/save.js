@@ -2,7 +2,7 @@
 (() => {
 const MM = globalThis.MM, { STAGES, DIFFS, UPS, ACH, FORMS, GENS, RAR, PITY, PLUS, STARTERS, FAMS, MONS, RELICS, SKILLS, DAILY, RANK_AT } = MM;
 const KEY = 'gatespin';
-const fresh = () => ({ v: 1, t: 0, gems: 0, ups: {}, ach: {}, old: 0, mons: {}, relics: {}, clears: {}, best: {}, end: {}, depth: 0, daily: {}, dq: null, rk: 0, pals: {}, talks: {}, scenes: {},
+const fresh = () => ({ v: 1, t: 0, ups: {}, ach: {}, old: 0, mons: {}, relics: {}, clears: {}, best: {}, end: {}, depth: 0, daily: {}, dq: null, rk: 0, pals: {}, talks: {}, scenes: {},
   // Heroes: how many copies were found, the team, scrolls, and what the next pulls are owed.
   gen: Object.fromEntries(STARTERS.map(g => [g, 1])), team: [...STARTERS], scr: 0, pulls: 0, due: { SSR: 0, UR: 0 }, wish: null, sure: false, first: null, lead: null, gift: 0, news: {},
   // The road: marches won, when the chest was last emptied, today's quick marches, silver, one training level per class, and how often each mythic hero was made.
@@ -14,7 +14,7 @@ const okId = (map, id) => Object.prototype.hasOwnProperty.call(map, id);
 // Saves can come from a pasted code, so every field is rebuilt from known ids rather than trusted.
 function clean(o) {
   const s = fresh(); if (!o || typeof o !== 'object' || o.v !== 1) return null;
-  s.t = num(o.t, 1e14); s.gems = num(o.gems, 1e6);
+  s.t = num(o.t, 1e14);
   for (const u of UPS) { const n = num(o.ups?.[u.id], u.max); if (n) s.ups[u.id] = n; }
   for (const a of ACH) if (o.ach?.[a.id]) s.ach[a.id] = 1;
   for (const [k, map] of [['mons', MONS], ['relics', RELICS]]) for (const id in o[k] || {}) if (okId(map, id)) s[k][id] = 1;
@@ -22,7 +22,7 @@ function clean(o) {
   // Awards that no longer exist still count towards your rank.
   s.old = num(o.old, 9); if (!o.gen) { s.old = ['fuse1', 'fuse5', 'fuse15', 'legend3', 'allloads'].filter(k => o.ach?.[k]).length; for (const k of ['fuse1', 'fuse5', 'fuse15']) delete s.ach[k]; }
   for (const g of MM.HEROES) { const n = num(o.gen?.[g], PLUS + 1); if (n) s.gen[g] = n; if (o.news?.[g] && s.gen[g]) s.news[g] = 1; }
-  s.march = { n: num(o.march?.n, 9999), at: Math.min(num(o.march?.at, 1e14), Date.now()), day: /^\d{4}-\d\d-\d\d$/.test(o.march?.day) ? o.march.day : null, quick: num(o.march?.quick, 9) }; s.silver = num(o.silver, 1e9);
+  s.march = { n: num(o.march?.n, 9999), at: Math.min(num(o.march?.at, 1e14), Date.now()), day: /^\d{4}-\d\d-\d\d$/.test(o.march?.day) ? o.march.day : null, quick: num(o.march?.quick, 9) }; s.silver = num(num(o.silver) + num(o.gems, 1e6) * 10); // there used to be jade as well: each piece became ten silver
   for (const f of FAMS) s.lv[f] = Math.max(1, num(o.lv?.[f], 200)); for (const g of MM.MYTH) { const n = num(o.myth?.[g], 999); if (n) s.myth[g] = n; }
   s.scr = num(o.scr, 1e5); s.pulls = num(o.pulls); s.due = { SSR: num(o.due?.SSR, PITY.SSR - 1), UR: num(o.due?.UR, PITY.UR - 1) }; s.sure = !!o.sure; s.gift = num(o.gift, 1);
   if (okId(GENS, o.wish) && ['SSR', 'UR'].includes(GENS[o.wish].rar)) s.wish = o.wish; if (MM.FIRST.includes(o.first)) s.first = o.first;
@@ -75,11 +75,9 @@ function pull(rand = Math.random) {
 }
 // Ten at once. The gift after the first run holds a UR hero, if luck has not brought one by the seventh scroll.
 function ten(rand) { if (S.scr < 10) return null; const out = []; for (let i = 0; i < 10; i++) { if (S.gift && i === 6 && !out.some(p => p.rar === 'UR')) S.due.UR = PITY.UR - 1; out.push(pull(rand)); } S.gift = 0; return out; }
-// Jade buys scrolls too, so nothing earned is ever wasted.
-const PRICE = 15, trade = () => { if (S.gems < PRICE) return false; S.gems -= PRICE; S.scr++; return true; };
-// Adds a hero, raises its rank, or pays jade once it cannot go higher.
+// Adds a hero, raises its rank, or pays silver once it cannot go higher.
 function own(id) {
-  const n = S.gen[id] || 0; if (n > PLUS) { const c = RAR[GENS[id].rar].dup; S.gems += c; return { id, gems: c, plus: PLUS }; }
+  const n = S.gen[id] || 0; if (n > PLUS) { const c = RAR[GENS[id].rar].dup; S.silver += c; return { id, silver: c, plus: PLUS }; }
   S.gen[id] = n + 1; if (!n) S.news[id] = 1;
   // A new hero steps into the team when it is stronger than the one who is there.
   const i = FAMS.indexOf(GENS[id].fam); let joined = false; if (!n && might(id) > might(S.team[i])) { S.team[i] = id; joined = true; }
@@ -95,6 +93,8 @@ function cleanRun(r) {
     if (r.board.length !== 8 || r.bench.length !== 5 || r.grid.length !== 9 || r.peek.length !== 3) return null;
     // Runs from before the heroes have no team, runs from before the journey have no map. Both are closed.
     if (!r.team || !FAMS.every(f => okId(GENS, r.team[f]) && GENS[r.team[f]].fam === f) || Object.entries(r.plus).some(([g, n]) => !okId(GENS, g) || !(n >= 0 && n <= PLUS)) || !Number.isFinite(r.feat) || !r.sworn.every(id => MM.OATHS.some(o => o.id === id))) return null;
+    // Journeys from before silver was paid battle by battle keep the length they started with.
+    if (!r.got) { r.got = { silver: 0, scr: 0 }; r.rate = 45; if (r.map && r.map.length !== MM.core.rows(r) + 1) r.rows = r.map.length - 1; }
     const rows = r.map && Array.isArray(r.map) ? r.map : null; if (!rows || rows.length !== MM.core.rows(r) + 1 || !(Number.isInteger(r.act) && r.act >= 0 && r.act < 99) || !Number.isFinite(r.fights)) return null;
     rows.forEach((row, i) => { const w = rows[i + 1]?.length || 0; if (!Array.isArray(row) || row.length > 4 || row.some(N => N && (!okId(MM.NODES, N.k) || !Array.isArray(N.to) || N.to.some(c => !rows[i + 1]?.[c])))) throw 0; });
     if (r.node ? !rows[r.node.r]?.[r.node.c] || rows[r.node.r][r.node.c].k !== r.node.k : r.phase === 'prep') return null;
@@ -107,7 +107,7 @@ function cleanRun(r) {
     if (![...(r.raise || []), ...r.fallen, ...r.shades.map(s => s.k)].every(k => okId(MONS, k)) || r.shades.some(s => !Number.isFinite(s.lv))) return null;
     for (const k in r.deck) if (!MM.SYMS.includes(k) || !Number.isFinite(r.deck[k])) return null;
     for (const k in r.ups) if (!UPS.find(u => u.id === k) || !Number.isFinite(r.ups[k])) return null;
-    if (![r.coins, r.hp, r.wave, r.spins, r.nudges, r.dry, r.rs, r.table].every(Number.isFinite)) return null;
+    if (![r.got.silver, r.got.scr, r.rate, r.rows ?? 0, r.coins, r.hp, r.wave, r.spins, r.nudges, r.dry, r.rs, r.table].every(Number.isFinite)) return null;
     if ((r.omen && !okId(MM.OMENS, r.omen)) || (r.twist && !okId(MM.TWISTS, r.twist)) || r.mk.length !== 9 || r.pmk.length !== 3 || ![...r.mk, ...r.pmk].every(k => k === null || okId(MM.MARKS, k)) || Object.entries(r.marks).some(([k, n]) => !okId(MM.MARKS, k) || !Number.isFinite(n))) return null;
     if (![r.rush, r.rushN, r.heat, r.unl, r.prr, r.known, r.spot ?? 0].every(Number.isFinite) || !(Number.isInteger(r.depth) && r.depth >= 0 && r.depth <= 10)) return null;
     if ((r.pal && !okId(MM.PALS, r.pal)) || (r.tale && !okId(MM.EVENTS, r.tale)) || !r.tales.every(k => okId(MM.EVENTS, k))) return null;
@@ -179,5 +179,5 @@ const known = () => Math.min(MM.NEWR.length, 3 + S.stats.runs);
 // Friendship: how many talks are waiting to be read.
 const talksDue = k => open.pal(k) ? MM.PAL_AT.filter(n => (S.pals[k] || 0) >= n).length - (S.talks[k] || 0) : 0;
 
-MM.save = { mastery, MASTER, might, bestOf, bestTeam, teamMap, plusMap, leader, pull, ten, trade, PRICE, own, owned, get S() { return S; }, set S(v) { S = v; }, fresh, clean, cleanRun, load, store, persist, connect, takeWaiting, ahead, code, decode, day, dailyFor, questsFor, quest, open, known, talksDue, rank, rankPts };
+MM.save = { mastery, MASTER, might, bestOf, bestTeam, teamMap, plusMap, leader, pull, ten, own, owned, get S() { return S; }, set S(v) { S = v; }, fresh, clean, cleanRun, load, store, persist, connect, takeWaiting, ahead, code, decode, day, dailyFor, questsFor, quest, open, known, talksDue, rank, rankPts };
 })();

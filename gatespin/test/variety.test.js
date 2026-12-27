@@ -16,8 +16,9 @@ test('merges turn out lucky about as often as promised, and a dry spell raises t
 test('great counts double, perfect fills the star, wonder also rolls a power', () => {
   const seen = new Set();
   for (let i = 0; i < 400 && seen.size < 4; i++) { const r = run({ seed: 'm' + i }), u = put(r, 'board', 0, 'taishici2'); put(r, 'bench', 0, 'archer'); const q = C.feed(r, B('bench', 0), B('board', 0)); seen.add(q.luck);
-    if (!q.luck) assert.equal(u.xp, 1); if (q.luck === 'great') assert.equal(u.xp, 2); if (q.luck === 'perfect') { assert.equal(MM.FORMS[u.f].star, 3); assert.equal(u.pw.length, 1); } if (q.luck === 'wonder') assert.equal(u.pw.length, 2); }
+    if (!q.luck) assert.equal(u.xp, 1); if (q.luck === 'great') { assert.equal(MM.FORMS[u.f].star, 3); assert.equal(u.xp, 0); } if (q.luck === 'perfect') { assert.equal(MM.FORMS[u.f].star, 3); assert.equal(u.pw.length, 1); } if (q.luck === 'wonder') assert.equal(u.pw.length, 2); }
   assert.equal(seen.size, 4);
+  for (let i = 0, hit = 0; !hit; i++) { const r = run({ seed: 'n' + i }), u = put(r, 'board', 0, 'taishici'); put(r, 'bench', 0, 'archer'); if (C.feed(r, B('bench', 0), B('board', 0)).luck === 'perfect') { hit = 1; assert.equal(MM.FORMS[u.f].star, 3); } }
 });
 test('the merge preview matches what a plain merge does', () => {
   for (const [f, xp, lv] of [['archer', 0, 0], ['archer', 1, 0], ['taishici2', 3, 0], ['taishici3', 0, 0], ['taishici3', 2, 0], ['taishici3', 2, 1]]) for (let i = 0; i < 12; i++) {
@@ -60,17 +61,17 @@ test('summons keep the promised chances and the promised latest summon', () => {
   const rnd = hall(7), n = { R: 0, SR: 0, SSR: 0, UR: 0 }; let ur = 0, ss = 0; for (let i = 0; i < 30000; i++) { const p = SV.pull(rnd); n[p.rar]++; ur = p.rar === 'UR' ? 0 : ur + 1; ss = p.rar === 'UR' || p.rar === 'SSR' ? 0 : ss + 1; assert.ok(ur < PITY.UR && ss < PITY.SSR); }
   assert.ok(n.UR / 30000 >= RAR.UR.p && n.UR / 30000 < .04, 'UR ' + n.UR / 30000); assert.ok(n.SSR / 30000 >= RAR.SSR.p && n.SSR / 30000 < .17, 'SSR ' + n.SSR / 30000); assert.equal(Object.values(RAR).reduce((a, r) => a + r.p, 0).toFixed(6), '1.000000');
 });
-test('a wish comes at least every second time, copies raise the rank, and spare ones turn into jade', () => {
+test('a wish comes at least every second time, copies raise the rank, and spare ones turn into silver', () => {
   const rnd = hall(3); SV.S.wish = 'lubu'; let miss = 0; for (let i = 0; i < 9000; i++) { const p = SV.pull(rnd); if (p.rar === 'UR') { miss = p.id === 'lubu' ? 0 : miss + 1; assert.ok(miss < 2); } }
-  assert.equal(SV.S.gen.lubu, MM.PLUS + 1); assert.ok(SV.S.gems > 0); assert.equal(SV.S.scr, 1e6 - 9000); SV.S.scr = 0; assert.equal(SV.pull(rnd), null);
+  assert.equal(SV.S.gen.lubu, MM.PLUS + 1); assert.ok(SV.S.silver > 0); assert.equal(SV.S.scr, 1e6 - 9000); SV.S.scr = 0; assert.equal(SV.pull(rnd), null);
 });
-test('the first ten hold a UR hero, a better hero joins the team, and jade buys scrolls', () => {
+test('the first ten hold a UR hero, a better hero joins the team', () => {
   for (let i = 1; i < 60; i++) { const rnd = hall(i * 991, 10); SV.S.gift = 1; const got = SV.ten(rnd); assert.equal(got.length, 10); assert.ok(got.some(p => p.rar === 'UR')); assert.equal(SV.S.gift, 0); assert.equal(SV.S.scr, 0); assert.ok(got.filter(p => p.rar === 'UR').some(p => SV.S.team.includes(p.id))); assert.equal(SV.ten(rnd), null); }
-  hall(1, 0); SV.S.gems = SV.PRICE; assert.ok(SV.trade()); assert.equal(SV.S.scr, 1); assert.equal(SV.trade(), false);
+  hall(1, 0);
 });
 test('the best team has one hero of each class and is never weaker than the first six', () => { hall(1); for (const g of MM.HEROES) SV.S.gen[g] = 1; const t = SV.bestTeam(); assert.deepEqual(t.map(g => GENS[g].fam), FAMS); assert.ok(OATHS.some(o => o.who.every(g => t.includes(g)))); });
 test('new rules wait for their run', () => { const at = n => ['quests', 'twists', 'marks', 'omens'].filter(f => C.has(run({ feat: n }), f)); assert.deepEqual(at(0), []); assert.deepEqual(at(1), ['quests']); assert.equal(at(4).length, 4); assert.deepEqual(FEATS.map(f => f.id), ['quests', 'twists', 'marks', 'omens']); });
-test('a save from before the heroes keeps its progress and gets thank-you scrolls', () => { const o = SV.fresh(); delete o.gen; delete o.team; o.gems = 50; o.stats.runs = 12; o.clears['0-0'] = 1; o.ups.dmg = 2; const s = SV.clean(o); assert.equal(s.gems, 50); assert.equal(s.clears['0-0'], 1); assert.equal(s.ups.dmg, 2); assert.equal(s.scr, 44); assert.equal(s.gift, 1); assert.equal(s.team.length, 6); });
+test('a save from before the heroes keeps its progress, its jade becomes silver, and it gets thank-you scrolls', () => { const o = SV.fresh(); delete o.gen; delete o.team; o.gems = 50; o.stats.runs = 12; o.clears['0-0'] = 1; o.ups.dmg = 2; const s = SV.clean(o); assert.equal(s.silver, 500); assert.equal('gems' in s, false); assert.equal(s.clears['0-0'], 1); assert.equal(s.ups.dmg, 2); assert.equal(s.scr, 44); assert.equal(s.gift, 1); assert.equal(s.team.length, 6); });
 test('every hero is complete, and nothing is both weak and rare', () => {
   assert.equal(MM.HEROES.length, 24); assert.equal(MM.MYTH.length, 15); for (const f of FAMS) assert.deepEqual(MM.HEROES.map(g => GENS[g]).filter(g => g.fam === f).map(g => g.rar), ['R', 'SR', 'SSR', 'UR']);
   for (const g of Object.values(GENS)) { if (g.rar !== 'M') { assert.equal(g.k.length, 3); assert.equal(g.d.length, 3); } assert.ok(g.role && g.why && g.why.length < 110, g.id); assert.ok(g.zh && g.bio && g.title && KINGS[g.king] && g.ult.desc.length < 100, g.id); } for (const o of OATHS) for (const g of o.who) assert.ok(GENS[g], o.id);
@@ -102,3 +103,19 @@ test('the leader is on the field when a run starts, and only a team member can l
   const r = run({ team: { ...run().team, breaker: 'guanyu' }, lead: 'guanyu' }); assert.deepEqual(C.units(r).map(u => u.f), ['guanyu']); assert.equal(r.ev.length, 0); assert.ok(C.giftReady(r));
   hall(1); assert.ok(SV.S.team.includes(SV.leader())); SV.S.lead = 'lubu'; assert.notEqual(SV.leader(), 'lubu'); SV.S.gen.lubu = 1; SV.S.team[2] = 'lubu'; assert.equal(SV.leader(), 'lubu'); assert.equal(SV.decode(SV.code()).lead, 'lubu');
 });
+
+// ---------- time to build ----------
+test('two of the same always make the next star, and eight in all make a fusion', () => {
+  const r = C.newRun({ seed: 'two' }); r.board.fill(null); r.bench.fill(null); const luck = MM.LUCK, keep = { ...luck }; Object.assign(luck, { great: 0, perfect: 0, wonder: 0, pity: 0 });
+  const put = (i, f) => { r.board[i] = C.newUnit(r, f); }; put(0, 'zhangfei'); put(1, 'zhangfei'); C.feed(r, { z: 'board', i: 1 }, { z: 'board', i: 0 }); assert.equal(r.board[0].f, 'zhangfei2');
+  put(1, 'zhangfei2'); C.feed(r, { z: 'board', i: 1 }, { z: 'board', i: 0 }); assert.equal(r.board[0].f, 'zhangfei3'); assert.equal(r.board[0].mass, 4); put(1, 'zhouyu3'); assert.ok(C.fuse(r, { z: 'board', i: 0 }, { z: 'board', i: 1 })); Object.assign(luck, keep);
+});
+test('spins, nudges, merges and fusions stay open on the road, and every stop makes spins cheap again', () => {
+  const r = C.newRun({ seed: 'rest' }); assert.equal(r.phase, 'road'); r.coins = 500; const c0 = C.lim.spin(r); assert.ok(C.spin(r)); assert.ok(C.spin(r)); assert.ok(C.lim.spin(r) > c0); assert.ok(C.nudge(r, 1)); assert.equal(r.phase, 'road');
+  C.walk(r, C.nextCols(r)[0]); assert.equal(r.phase, 'prep'); assert.equal(C.lim.spin(r), c0); C.spin(r); r.phase = 'battle'; C.endWave(r, { win: true, lost: 0, ko: 0 }); assert.equal(C.canSpin(r), false); assert.equal(C.choose(r, 0) !== null, true); assert.equal(r.phase, 'road'); assert.equal(C.lim.spin(r), c0); assert.ok(C.canSpin(r));
+});
+test('every battle won pays silver to keep, elites and generals pay scrolls, and it is yours even if the wall falls', () => {
+  const r = C.newRun({ seed: 'keep' }); for (const [k, scr] of [['fight', 0], ['elite', 1]]) { C.walk(r, C.nextCols(r)[0]); r.node.k = k; r.phase = 'battle'; C.endWave(r, { win: true, lost: 0, ko: 0 }); assert.ok(r.pay.silver > 0); assert.equal(r.pay.scr, scr); r.raise = null; r.picks = 0; C.choose(r, 0); r.tale = r.camp = r.shop = null; r.phase = 'road'; }
+  const got = { ...r.got }; C.walk(r, C.nextCols(r)[0]); r.offer = null; r.phase = 'battle'; C.endWave(r, { win: false }); assert.ok(r.over.silver >= got.silver + 10); assert.equal(r.over.scrolls, got.scr + 1);
+});
+test('a journey saved before this version keeps its length', () => { const r = C.newRun({ seed: 'len', stage: 0, diff: 0 }); r.map.splice(3, 1); r.map[2].forEach(N => { if (N) N.to = r.map[3].map((M, c) => M ? c : -1).filter(c => c >= 0); }); delete r.got; delete r.rate; delete r.rows; const s = SV.cleanRun(JSON.parse(JSON.stringify(r))); assert.ok(s); assert.equal(C.rows(s), 6); assert.deepEqual(s.got, { silver: 0, scr: 0 }); });

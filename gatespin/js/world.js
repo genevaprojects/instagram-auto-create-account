@@ -272,7 +272,7 @@ const EVENTS = {
     { t: 'Fight her', d: 'Half the time: you gain 3 levels. Otherwise lose 3 wall health.', p: .5, fx: { lv: 3 }, s: 'You trip, and your elbow gets her on the nose. She laughs for the first time since the songs.', bad: { hp: -3 }, no: 'You wake up in a flower bed. "Good footwork," she says. It was not.' },
     { t: 'Ask her for advice', d: 'All your ghost soldiers gain a level, and War Cry is ready.', fx: { shades: 1, ult: 100 }, s: '"Stop counting how strong you are. Count who is next to you." She looks surprised that she said it.' }] },
   bakery: { who: 'odile', t: 'Sunrise', p: 'One stall is lit on the whole road, and it smells of steamed buns. Su is already in the queue.', o: [
-    { t: 'Buy buns for everyone', d: 'All heroes gain 1 merge.', cost: 25, fx: { mergeAll: 1 }, s: 'Nobody talks for four minutes. It is the best part of the journey.' },
+    { t: 'Buy buns for everyone', d: 'All heroes gain 1 merge.', cost: 60, fx: { mergeAll: 1 }, s: 'Nobody talks for four minutes. It is the best part of the journey.' },
     { t: 'Just the one', d: 'Repair 4 wall health.', fx: { hp: 4 }, s: 'Still hot. You eat it on the wall and fix a crack with your free hand.' }] },
   crate: { who: 'tessa', t: 'Bottom left', p: 'A sealed tomb door, two arm-lengths thick. Mo knocks on it like a doctor. "Bottom left. Or we could use the key under the lion."', o: [
     { t: 'Bottom left', d: 'Win a rare relic and lose 2 wall health.', fx: { relic: 2, hp: -2 }, s: 'The door falls beautifully. So does some of the hill.' },
@@ -287,7 +287,7 @@ const EVENTS = {
     { t: 'Pay the fine', d: 'Pay 40 coins for a rare relic. Spins in the next fight cost 3 less.', cost: 40, fx: { relic: 2, cheap: 3 }, s: 'He stamps it three times and slides something across from the lost chest. "This was unclaimed."' },
     { t: 'Queue for the refund', d: 'Gain 24 coins.', fx: { coins: 24 }, s: 'There is nobody else in the queue. It still takes a while.' }] },
   well: { who: 'king', t: 'A voice in the well', p: 'A dry well, and a voice at the bottom of it. "Give me a name and I will give you strength. Any name. I have run out."', o: [
-    { t: 'Give it the name of a hero', d: 'Lose your weakest hero. Every other hero gains 2 merges.', need: 'two', fx: { lose: 1, mergeAll: 2 }, s: 'It says the name over and over, carefully, like someone learning to read.' },
+    { t: 'Give it the name of a hero', d: 'Lose your weakest hero. Every other hero gains 1 merge.', need: 'two', fx: { lose: 1, mergeAll: 1 }, s: 'It says the name over and over, carefully, like someone learning to read.' },
     { t: 'Give it a wrong name', d: 'Gain 45 coins, and 1 curse in the next fight.', fx: { hex: 1, coins: 45 }, s: '"Little Cabbage," says the well, delighted. Coins come up on the bucket.' },
     { t: 'Walk away', d: 'Nothing happens.', fx: {}, s: 'It does not call after you. That is somehow worse.' }] },
   arrows: { who: 'wren', t: 'Lost and found', p: 'Yan is halfway up a flagpole, pulling out an arrow. "Ten years! Same pole! Hold this ladder, will you?"', o: [

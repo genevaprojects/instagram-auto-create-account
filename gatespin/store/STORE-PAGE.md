@@ -7,7 +7,7 @@ Gatespin
 Spin to summon the heroes of the Three Kingdoms, fuse them into new legends, and march across a broken empire.
 
 ## Steam short description (under 300 characters)
-Side view arcade battles, a roguelike road, and a talking bronze toad that picks your army. Bend its luck, summon 24 heroes of the Three Kingdoms, fuse them into 15 mythic ones, and let your team march on while you are away.
+Arcade battles, a roguelike road, and a talking bronze toad that picks your army. Bend its luck, summon 24 heroes of the Three Kingdoms, fuse them into 15 mythic ones, and let your team march on while you are away.
 
 ## Full description
 **You sweep the stable. The bronze toad in the corner has a slot machine for a mouth. It has opinions, and it has chosen you.**
@@ -21,13 +21,13 @@ The tiles are the faces of your team. Match three to call that hero. Hold the ti
 Guan Yu finishes the weak. Lu Bu is an army of one. Zhuge Liang freezes half the field. Each of the 24 heroes has a job, a painted card, five strength bars, three stars of skills and an ultimate with its own scene. Try any of them in a fight before you choose. The colour of the stars shows how rare they are, from R to UR.
 
 **Fuse two heroes into someone new**
-Bring two different heroes to 3 stars and fuse them. There is a mythic hero for every pair of classes, 15 in all, and they keep the levels and powers of both. Fuse the same one again and it grows stronger for good.
+Two of the same hero make the next star. Bring two different heroes to 3 stars and fuse them. There is a mythic hero for every pair of classes, 15 in all, and they keep the levels and powers of both. Fuse the same one again and it grows stronger for good.
 
 **Pick your road**
-Every campaign is a new map with three acts. Battle, elite, merchant, camp, treasure or a strange encounter: you see where each road leads, and you decide. A famous general waits at the end of each act. Beat them, take a treasure that changes how you play, and some of them will join you.
+Every campaign is a new map with three acts. Battle, elite, merchant, camp, treasure or a strange encounter: you see where each road leads, and you decide. Nothing hurries you: at every stop you can spin, merge and fuse for as long as you like. A famous general waits at the end of each act. Beat them, take a treasure that changes how you play, and some of them will join you.
 
 **Fights like the old arcade halls**
-Seen from the side, the way it should be. Your heroes stand on the left, an army charges in from the right, and everything that falls goes flying. Keep the hits coming to charge your War Cry, smash jars for hot buns and coins, and follow the arrow to the next street.
+An army pours down on your wall, your heroes leap in to meet it, and everything that falls goes flying. Keep the hits coming to charge your War Cry, and smash jars for hot buns and coins. Spin, merge and even fuse in the middle of the fight.
 
 **Tap what glows**
 Heroes fill with energy as they fight. Tap a glowing one and it fills the screen: a dragon blade across the whole field, a storm of ice, a sea of fire. A line on the reels in the middle of a fight calls that ultimate at once.
@@ -35,8 +35,8 @@ Heroes fill with energy as they fight. Tap a glowing one and it fills the screen
 **Your team never stops walking**
 Close the game and your heroes march on, filling a chest for up to 12 hours. Open it, train your classes, and win the next march to make the chest better. Six regions, and an endless road after them. Miss a day and you lose nothing.
 
-**Summon with what you earn**
-Every journey pays scrolls. Open them in the summon hall, ten at a time. The chances are on the screen, an SSR or better comes within 10 and a UR within 60, and you can wish for a favourite. Scrolls are never sold for money.
+**Two rewards, both yours to keep**
+Silver makes your army stronger. Scrolls summon new heroes. You earn both in battle and keep them whether you win or lose. Open scrolls in the summon hall, ten at a time. The chances are on the screen, an SSR or better comes within 10 and a UR within 60, and you can wish for a favourite. Scrolls are never sold for money.
 
 **What is in the game**
 - 6 campaigns from the Yellow Turban Hills to the Wuzhang Plains, each with its own rule and final boss

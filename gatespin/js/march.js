@@ -9,11 +9,11 @@ const next = () => S().march.n + 1;
 const open = m => m > LAST ? Object.keys(S().clears).some(k => k[0] === String(STAGES.length - 1)) : SV.open.stage(region(m));
 const kind = m => m % PER === 0 ? 'boss' : m % PER === 5 ? 'general' : m % PER === 8 ? 'elite' : 'fight';
 // What one hour on the road brings.
-const rate = (n = S().march.n) => ({ silver: 45 + 13 * n, gems: .5 + .035 * n, scr: 1 / 6 });
-const loot = (h, n) => { const r = rate(n); return { silver: Math.floor(r.silver * h), gems: Math.floor(r.gems * h), scr: Math.floor(r.scr * h + 1e-6) }; };
+const rate = (n = S().march.n) => ({ silver: 50 + 13.4 * n, scr: 1 / 6 });
+const loot = (h, n) => { const r = rate(n); return { silver: Math.floor(r.silver * h + 1e-6), scr: Math.floor(r.scr * h + 1e-6) }; };
 const hours = (now = Date.now()) => S().march.at ? Math.max(0, Math.min(HOURS, (now - S().march.at) / 36e5)) : 0;
 const begin = (now = Date.now()) => { if (!S().march.at || S().march.at > now) S().march.at = now; };
-function give(o) { const s = S(); s.silver += o.silver; s.gems += o.gems; s.scr += o.scr; return o; }
+function give(o) { const s = S(); s.silver += o.silver; s.scr += o.scr; return o; }
 const collect = (now = Date.now()) => { const h = hours(now); if (h < 1 / 60) return null; S().march.at = now; return { ...give(loot(h)), h }; };
 // Quick marches: two a day, each worth two hours.
 const quickLeft = (day = SV.day()) => S().march.day === day ? Math.max(0, QUICK - S().march.quick) : QUICK;
@@ -47,9 +47,8 @@ function tryOut(id) {
   const G = GENS[id], run = C.newRun({ trial: G.of ? 13 : 9, stage: S().last.stage, diff: 0, team: { ...SV.teamMap(), [G.fam]: G.of ? SV.teamMap()[G.fam] : id }, plus: {}, lvl: {}, seed: 'try' + id });
   field(run, [id], G.of ? 1 : 3); run.relics = []; run.tryOut = id; run.node = { r: 0, c: 0, k: 'fight' }; return run;
 }
-// What winning a march pays, once, and the silver a journey brings home.
-const prize = m => ({ silver: 80 + 24 * m, gems: kind(m) === 'boss' ? 8 : kind(m) === 'general' ? 4 : 1, scr: kind(m) === 'boss' ? 3 : kind(m) === 'general' ? 1 : 0 });
-const journey = steps => Math.round(rate().silver * steps / 8);
+// What winning a march pays, once.
+const prize = m => ({ silver: 90 + 24 * m + (kind(m) === 'boss' ? 80 : kind(m) === 'general' ? 40 : 0), scr: kind(m) === 'boss' ? 3 : kind(m) === 'general' ? 1 : 0 });
 const won = m => { if (m === next()) S().march.n = m; };
-MM.march = { PER, HOURS, QUICK, LAST, region, next, open, kind, rate, loot, hours, begin, collect, quickLeft, quick, cap, cost, canTrain, train, trainAll, setup, tryOut, won, prize, journey, force, stars };
+MM.march = { PER, HOURS, QUICK, LAST, region, next, open, kind, rate, loot, hours, begin, collect, quickLeft, quick, cap, cost, canTrain, train, trainAll, setup, tryOut, won, prize, force, stars };
 })();

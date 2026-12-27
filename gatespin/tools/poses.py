@@ -44,9 +44,7 @@ FOES = {x + '.png' for x in 'slime goblin hound bigslime spider beetle thief bat
 def props(f):
     r = {}
     for n, p in zip(['jar', 'broken', 'buns', 'loot'], poses(Image.open(f / 'props.png').convert('RGBA'), 4)): k = 200 / max(p.size); p.resize((round(p.width * k), round(p.height * k)), Image.LANCZOS).save(OUT / 'art' / f'prop-{n}.webp', quality=84)
-    g = Image.open(f / 'gate.png').convert('RGBA'); g = g.crop(g.getchannel('A').getbbox()); g.resize((round(g.width * 640 / g.height), 640), Image.LANCZOS).save(OUT / 'art' / 'prop-gate.webp', quality=82)
-    for s in f.glob('stage-*.png'): im = Image.open(s).convert('RGB'); im.resize((1800, round(1800 * im.height / im.width)), Image.LANCZOS).save(OUT / 'art' / (s.stem + '.webp'), quality=76, method=6)
 if __name__ == '__main__':
-    d = pathlib.Path(sys.argv[1]); fs = [f for f in sorted(d.glob('*.png')) if not f.stem.startswith('stage-') and f.stem not in ('props', 'gate')]
+    d = pathlib.Path(sys.argv[1]); fs = [f for f in sorted(d.glob('*.png')) if f.stem != 'props']
     with Pool(4) as p: q = p.apply_async(props, (d,)); r = p.map(make, fs, 1); q.get()
     (OUT / 'js' / 'poses.js').write_text('// Made by tools/poses.py: cell width, cell height, foot x, foot y and body height of every arcade sheet.\n(globalThis.MM ??= {}).POSES = ' + json.dumps({n: m for n, m, _ in r}, separators=(',', ':')) + ';\n'); print(len(r), 'sheets', sum(s for *_, s in r) // 1024, 'KB', {n: m for n, m, _ in r})

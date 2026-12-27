@@ -51,15 +51,15 @@ const auto = o => { const r = C.newRun({ seed: 'test', ...o }); r.coins = 200; C
     if (r.phase === 'reward') { if (r.raise) C.takeShade(r, 0); if (r.camp) assert.ok(C.rest(r, 'fix')); else if (r.shop) { C.buy(r, 3); assert.ok(C.leave(r)); } else if (r.tale) { const i = MM.EVENTS[r.tale].o.findIndex(o => C.canAnswer(r, o)); assert.ok(C.answer(r, i)); } else C.choose(r, 0); assert.equal(r.phase, 'road'); continue; }
     while (C.canSpin(r)) C.spin(r); if (C.giftReady(r)) C.takeGift(r, 'archer'); const B = BT.start(r); let n = 0; while (!B.done) { BT.step(B); if (++n > 30 * 600) throw Error('battle never ends'); } C.endWave(r, B.done);
   } return r; };
-test('every stage and length reaches an end', () => { for (let s = 0; s < 6; s++) for (let d = 0; d < 3; d++) { const r = auto({ stage: s, diff: d, ups: { dmg: 5, wall: 3 } }); assert.equal(r.phase, 'over'); assert.ok(r.over.gems > 0 && Number.isFinite(r.over.score)); } });
+test('every stage and length reaches an end', () => { for (let s = 0; s < 6; s++) for (let d = 0; d < 3; d++) { const r = auto({ stage: s, diff: d, ups: { dmg: 5, wall: 3 } }); assert.equal(r.phase, 'over'); assert.ok(r.over.silver > 0 && Number.isFinite(r.over.score)); } });
 test('the same seed gives the same run', () => { const a = auto({ seed: 'x' }), b = auto({ seed: 'x' }); a._m = b._m = null; assert.deepEqual(JSON.stringify(a), JSON.stringify(b)); });
 test('a run survives saving, and broken saves are refused', () => {
   const r = run(); r.coins = 200; C.spin(r); const c = SV.cleanRun(JSON.parse(JSON.stringify(r))); assert.ok(c); r.ev = []; C.spin(r); C.spin(c); assert.deepEqual(c.grid, r.grid);
   assert.equal(SV.cleanRun({ ...c, grid: ['<img>'] }), null); assert.equal(SV.cleanRun({ ...c, board: [{ f: 'nope' }] }), null); assert.equal(SV.decode('GS1.!!'), null); assert.equal(SV.decode('hello'), null);
 });
 test('the save code round trips and drops anything unknown', () => {
-  SV.S = Object.assign(SV.fresh(), { gems: 77 }); SV.S.gen.lubu = 2; const o = SV.decode(SV.code()); assert.equal(o.gems, 77); assert.equal(o.gen.lubu, 2);
-  const bad = SV.clean({ ...SV.fresh(), gems: '9', ups: { dmg: 999, evil: 1 }, gen: { '<b>': 1, constructor: 1, lubu: 99 }, daily: { x: 1 } }); assert.equal(bad.gems, 0); assert.equal(bad.ups.dmg, 6); assert.deepEqual(Object.keys(bad.gen).sort(), [...MM.STARTERS, 'lubu'].sort()); assert.equal(bad.gen.lubu, 6); assert.deepEqual(bad.daily, {});
+  SV.S = Object.assign(SV.fresh(), { silver: 77 }); SV.S.gen.lubu = 2; const o = SV.decode(SV.code()); assert.equal(o.silver, 77); assert.equal(o.gen.lubu, 2);
+  const bad = SV.clean({ ...SV.fresh(), silver: '9', ups: { dmg: 999, evil: 1 }, gen: { '<b>': 1, constructor: 1, lubu: 99 }, daily: { x: 1 } }); assert.equal(bad.silver, 0); assert.equal(bad.ups.dmg, 6); assert.deepEqual(Object.keys(bad.gen).sort(), [...MM.STARTERS, 'lubu'].sort()); assert.equal(bad.gen.lubu, 6); assert.deepEqual(bad.daily, {});
 });
 test('the copy with more spins counts as further along', () => { const a = SV.fresh(), b = SV.fresh(); a.stats.spins = 5; b.t = 99; assert.ok(SV.ahead(a, b)); assert.ok(!SV.ahead(b, a)); });
 test('the daily is the same all day and always has two different twists', () => { for (let i = 1; i < 29; i++) { const d = '2027-02-' + String(i).padStart(2, '0'), a = SV.dailyFor(d); assert.deepEqual(a, SV.dailyFor(d)); assert.notEqual(a.daily[0], a.daily[1]); } });
@@ -143,7 +143,7 @@ test('every answer to every event leads back to the road, win or lose', () => {
 test('a run waiting on the road or at an encounter can be resumed, a run from before the heroes or the map is closed without touching the rest', () => {
   const r = run({ pal: 'wren' }); r.phase = 'road'; r.offer = null; const j = () => JSON.parse(JSON.stringify(r)); assert.ok(SV.cleanRun(j())); assert.equal(SV.cleanRun({ ...j(), map: null }), null); assert.equal(SV.cleanRun({ ...j(), map: [[{ k: 'evil', to: [] }]] }), null); assert.equal(SV.cleanRun({ ...j(), node: { r: 99, c: 0, k: 'fight' } }), null); assert.equal(SV.cleanRun({ ...j(), pal: 'nobody' }), null);
   assert.ok(SV.cleanRun({ ...j(), phase: 'reward', tale: 'cart' })); assert.equal(SV.cleanRun({ ...j(), phase: 'reward', tale: null }), null);
-  const old = SV.fresh(); old.gems = 9; old.run = JSON.parse(JSON.stringify(run())); delete old.run.team; const o = SV.clean(old); assert.equal(o.run, null); assert.equal(o.gems, 9);
+  const old = SV.fresh(); old.silver = 9; old.run = JSON.parse(JSON.stringify(run())); delete old.run.team; const o = SV.clean(old); assert.equal(o.run, null); assert.equal(o.silver, 9);
 });
 test('companions join as campaigns are won, and friendship is kept in the save', () => {
   SV.S = SV.fresh(); assert.deepEqual(Object.keys(PALS).filter(SV.open.pal), ['wren']); SV.S.clears['0-0'] = 1; assert.ok(SV.open.pal('bram')); for (let i = 0; i < 6; i++) SV.S.clears[i + '-0'] = 1; assert.equal(SV.open.pal('aurel'), false); SV.S.scenes.end_name = 1; assert.ok(SV.open.pal('aurel'));
@@ -163,7 +163,7 @@ test('every companion is complete', () => {
 test('every painted character, place and icon has its picture', () => {
   const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..'), MM = globalThis.MM;
   const names = ['you', 'wild', 'coin', 'curse', ...Object.keys(MM.PALS), ...Object.keys(MM.FOLK), ...Object.keys(MM.GENS), ...Object.keys(MM.MONS).filter(k => !k.startsWith('x_'))];
-  names.push('logo', 'hall', 'map', ...MM.STAGES.map(s => 'place-' + s.id), ...Object.keys(MM.GENS).map(g => 'card-' + g), ...['crew', 'ups', 'book', 'awards', 'daily', 'gem', 'heart', 'deck', 'heroes', 'scroll', 'silver', 'chest', 'chestopen', 'march', 'fight'].map(k => 'ui-' + k));
+  names.push('logo', 'hall', 'map', ...MM.STAGES.map(s => 'place-' + s.id), ...Object.keys(MM.GENS).map(g => 'card-' + g), ...['crew', 'ups', 'book', 'awards', 'daily', 'heart', 'deck', 'heroes', 'scroll', 'silver', 'chest', 'chestopen', 'march', 'fight'].map(k => 'ui-' + k));
   for (const n of names) assert.ok(fs.statSync(path.join(root, 'art', n + '.webp')).size > 3000, n);
 });
 test('every brush character is in the font', () => {
@@ -196,7 +196,7 @@ test('silver, training, marches and fusions survive the save code and bad values
 test('supply jars appear in a fight, and smashing one helps once', () => {
   const seen = new Set();
   for (let i = 0; i < 40; i++) {
-    const r = C.newRun({ stage: 0, diff: 0, seed: 'jar' + i }); r.board[0] = { id: 1, f: 'guanyu', xp: 0, lv: 0, pw: [] }; r.phase = 'prep'; const b = BT.start(r); assert.ok(b.jars.length >= 1 && b.jars.length <= 2);
+    const r = C.newRun({ stage: 0, diff: 0, seed: 'jar' + i }); r.board[0] = { id: 1, f: 'guanyu', xp: 0, lv: 0, pw: [] }; r.phase = 'prep'; const b = BT.start(r); assert.ok(b.jars.length >= 1 && b.jars.length <= 2); assert.ok(b.jars.every(j => j.x === 150 || j.x === 250), 'not behind a hero or a portrait');
     const j = b.jars[0], u = b.units[0]; assert.equal(BT.smash(b, j.id), false, 'not before it lands'); b.t = j.t; u.hp = u.max * .5; u.en = 10; const coins = r.coins; seen.add(j.k);
     assert.equal(BT.smash(b, j.id), true); assert.equal(BT.smash(b, j.id), false, 'only once');
     if (j.k === 'buns') assert.ok(Math.abs(u.hp / u.max - .65) < 1e-9); if (j.k === 'loot') assert.ok(r.coins > coins); if (j.k === 'wine') assert.equal(u.en, 30);

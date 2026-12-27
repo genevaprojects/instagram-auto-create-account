@@ -108,7 +108,7 @@ U.fuseList = () => `<div class="cards myths">${MYTH.map(id => { const G = GENS[i
 
 // ---------- the march ----------
 const span = h => { const m = Math.round(h * 60); return (m >= 60 ? Math.floor(m / 60) + ' h ' : '') + (m % 60 || m < 60 ? m % 60 + ' min' : ''); };
-const gains = o => `<div class="nums"><div><b class="row">${A.img('ui', 'silver', 32)}${num(o.silver)}</b>Silver</div><div><b class="row">${A.img('ui', 'gem', 28)}${o.gems}</b>Jade</div><div><b class="row">${A.img('ui', 'scroll', 30)}${o.scr}</b>Scrolls</div></div>`;
+const gains = o => `<div class="nums"><div><b class="row">${A.img('ui', 'silver', 32)}+${num(o.silver)}</b>Silver<small>trains heroes</small></div><div><b class="row">${A.img('ui', 'scroll', 30)}+${o.scr}</b>Scrolls<small>summon heroes</small></div></div>`;
 let got = null;
 U.march = (open, keep) => {
   if (open) { const g = M.collect(); if (g) { got = { ...g, t: `Your team walked for ${span(g.h)}` }; au.play('coin'); SV.persist(); } else got = null; }
@@ -117,7 +117,7 @@ U.march = (open, keep) => {
     <div class="placeinfo mroad"><div class="view" style="background-image:url(${A.src('road' + r)})"></div><h3>${P.name}</h3><div class="mpips">${Array.from({ length: M.PER }, (_, i) => { const m = first + i, k = M.kind(m); return `<i class="${m < n ? 'f' : m === n ? 'now' : ''} ${k}">${k === 'boss' || k === 'general' ? A.icon('crown', 13) : ''}</i>`; }).join('')}</div>
       <div class="row sp" style="gap:12px"><span><b>March ${n}${who ? `: ${MONS[who].name}` : ''}</b>${ok ? `Win it for ${M.prize(n).silver} silver${M.prize(n).scr ? `, ${M.prize(n).scr} scroll${M.prize(n).scr > 1 ? 's' : ''}` : ''} and a better chest.` : `The road is closed. Clear ${STAGES[Math.max(0, n > M.LAST ? STAGES.length - 1 : r - 1)].name} in a campaign to walk on.`}</span><button class="btn ${ok ? 'go' : ''}" data-a="go">${ok ? 'Fight' : 'Campaign'}</button></div></div>
     <div class="li"><span>${A.img('ui', 'march', 44)}</span><span><b>Quick march</b>Two hours of loot right now. ${q ? `${q} left today.` : 'More tomorrow.'}</span><button class="btn sm" data-a="quick" ${q ? '' : 'disabled'}>Go</button></div>
-    <p class="lead" style="margin-top:10px">Every hour brings ${rate.silver} silver and about ${rate.gems.toFixed(1)} jade. A scroll turns up every 6 hours.</p>${U.training()}`, {
+    <p class="lead" style="margin-top:10px">Every hour brings ${rate.silver} silver to train your heroes. A scroll to summon one turns up every 6 hours.</p>${U.training()}`, {
     go: () => { U.quiet(); ok ? app().march() : app().next && U.setup(); }, quick: () => { const g = M.quick(); if (!g) return; got = { ...g, t: 'Quick march' }; au.play('coin'); SV.persist(); U.march(false, true); }, ...trainActs(() => U.march(false, true)),
   }, { keep });
 };
@@ -128,7 +128,7 @@ U.marchEnd = (r, win, o) => {
   const n = r.march, home = () => { U.quiet(); app().home(); }, up = M.rate(), on = M.open(M.next());
   U.open(win ? `<div class="banner gold"><h2>March ${n} won</h2><p>The chest now fills with ${up.silver} silver an hour.</p></div>${gains(o)}${n % M.PER === 0 ? `<p class="lead mid">${STAGES[M.region(n)].name} is behind you. ${on ? 'A new road opens.' : 'Clear the next campaign to walk on.'}</p>` : ''}
     <div class="foot">${on ? `<button class="btn go" data-a="next">March ${M.next()}</button>` : '<button class="btn go" data-a="camp">Campaign</button>'}<button class="btn" data-a="train">Train</button><button class="btn" data-a="home">Home</button></div>`
-    : `<div class="banner bad"><h2>Pushed back</h2><p>Nothing is lost. Get a little stronger and try again.</p></div><div class="list"><button class="li" data-a="train"><span>${A.img('ui', 'silver', 40)}</span><span><b>Train with silver</b>Every level adds 2% damage and health.</span>${A.icon('play', 18)}</button><button class="li" data-a="camp"><span>${A.img('ui', 'fight', 40)}</span><span><b>Play a campaign</b>It pays the most silver, jade and scrolls.</span>${A.icon('play', 18)}</button><button class="li" data-a="pull"><span>${A.img('ui', 'scroll', 40)}</span><span><b>Summon</b>${S().scr ? `You have ${S().scr} scroll${S().scr > 1 ? 's' : ''}.` : 'Stronger heroes change everything.'}</span>${A.icon('play', 18)}</button></div>
+    : `<div class="banner bad"><h2>Pushed back</h2><p>Nothing is lost. Get a little stronger and try again.</p></div><div class="list"><button class="li" data-a="train"><span>${A.img('ui', 'silver', 40)}</span><span><b>Train with silver</b>Every level adds 2% damage and health.</span>${A.icon('play', 18)}</button><button class="li" data-a="camp"><span>${A.img('ui', 'fight', 40)}</span><span><b>Play a campaign</b>It pays the most silver and scrolls.</span>${A.icon('play', 18)}</button><button class="li" data-a="pull"><span>${A.img('ui', 'scroll', 40)}</span><span><b>Summon</b>${S().scr ? `You have ${S().scr} scroll${S().scr > 1 ? 's' : ''}.` : 'Stronger heroes change everything.'}</span>${A.icon('play', 18)}</button></div>
     <div class="foot"><button class="btn go" data-a="next">Try again</button><button class="btn" data-a="home">Home</button></div>`, {
     next: () => { U.quiet(); app().march(); }, train: () => { home(); U.march(); }, camp: () => { home(); U.setup(); }, pull: () => { home(); U.summon(); }, home,
   }, { close: () => app().home() });
