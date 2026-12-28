@@ -110,7 +110,8 @@ U.reward = () => {
 };
 
 // Raising a fallen enemy, then your skill, then whatever waits at this step: one sheet at a time. The map never opens by itself, so there is always time to spin and fuse first.
-U.next = () => { const run = app().run; if (!run || run.trial || run.phase !== 'reward' && run.phase !== 'road') return; run.raise ? U.raise() : run.picks && run.skillOpts ? U.skill() : run.phase === 'road' ? 0 : run.tale ? U.event() : run.camp ? U.camp() : run.shop ? U.shop() : run.offer ? U.reward() : 0; };
+// Shows whatever is waiting at this stop. With nothing left, any sheet still open goes away, so nobody is stuck in it.
+U.next = () => { const run = app().run; if (!run || run.trial || run.phase !== 'reward' && run.phase !== 'road') return; run.raise ? U.raise() : run.picks && run.skillOpts ? U.skill() : run.phase === 'road' ? (U.quiet(), app().refresh()) : run.tale ? U.event() : run.camp ? U.camp() : run.shop ? U.shop() : run.offer ? U.reward() : 0; };
 const shadeLine = (run, k, lv) => { const q = C.shadeStats(run, { k, lv }, app().foe?.hp || 1, app().foe?.dmg || 1); return `Damage ${MM.draw.fmt(q.atk)}, health ${MM.draw.fmt(q.maxHp)}.`; };
 U.raise = () => {
   const run = app().run, full = run.shades.length >= C.lim.shades(run), low = full && run.shades.reduce((a, b) => b.lv < a.lv ? b : a);
