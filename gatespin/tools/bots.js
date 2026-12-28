@@ -16,7 +16,7 @@ function goodNudge(run) {
   for (let c = 0; c < 3; c++) { const g = [...run.grid]; g[c + 6] = g[c + 3]; g[c + 3] = g[c]; g[c] = run.peek[c]; if (C.wins(g, run).filter(l => l.cells.some(x => x % 3 === c)).length) return c; }
   return -1;
 }
-const P = u => FORMS[u.f].mul * (1 + .13 * u.lv) * MM.RAR[MM.GENS[FORMS[u.f].gen].rar].k;
+const P = u => FORMS[u.f].mul * (1 + .13 * u.lv) * C.rarK(u);
 const slots = run => [...run.board.map((u, i) => u && { z: 'board', i, u }), ...run.bench.map((u, i) => u && { z: 'bench', i, u })].filter(Boolean);
 
 function tidy(run, skill) {
@@ -80,7 +80,7 @@ function shopDo(run, skill) {
   C.leave(run); }
 function pickAnswer(run) { const ok = MM.EVENTS[run.tale].o.map((o, i) => C.canAnswer(run, o) ? i : -1).filter(i => i >= 0); return ok.length ? ok[C.ri(run, ok.length)] : 0; }
 function play(o, skill) {
-  const run = C.newRun({ pal: 'wren', ...o }); let secs = 0, ff = null;
+  const run = C.newRun({ pal: 'wren', ...o }); let secs = 0, ff = null, f3 = null, dent = 0, fell = 0;
   for (let g = 0; g < 900 && run.phase !== 'over'; g++) {
     if (run.phase === 'reward' && run.raise) { const best = skill ? run.raise.findIndex(k => MM.MONS[k].boss) : 0; C.takeShade(run, best < 0 ? (run.raise.findIndex(k => run.shades.some(s => s.k === k)) + 1 || 1) - 1 : best); continue; }
     if (run.phase === 'reward' && run.picks) { C.takeSkill(run, C.ri(run, run.skillOpts.length)); continue; }
@@ -97,13 +97,14 @@ function play(o, skill) {
       B.step(b); b.fx.length = 0;
       // Rush spins are used at once by careful players and now and then by casual ones.
       if (run.rushN && !b.done && n % (skill ? 20 : 110) === 0 && b.mons.length) { run.held = []; if (skill) for (const h of goodHolds(run)) C.toggleHold(run, h); const q = C.spin(run); if (q) { B.cast(b, q); tidy(run, skill); B.sync(b); } } }
-    secs += b.t; run.ev.length = 0; if (ff == null && run.stats.fused) ff = run.wave;
+    secs += b.t; run.ev.length = 0; if (ff == null && run.stats.fused) ff = run.wave; if (f3 == null && (run.stats.fused || slots(run).some(s => FORMS[s.u.f].star > 2))) f3 = run.wave;
+    if (b.done?.lost) dent++; if (b.done?.ko) fell++;
     C.endWave(run, b.done || { win: false });
     if (process.env.V) console.log(run.act + 1, run.wave, run.node.k, run.hp, run.coins, b.t.toFixed(0), run.board.map(u => u ? u.f + (u.lv ? '+' + u.lv : '') : '-').join(' '));
     if (run.endless && run.wave > 90) break;
   }
   const all = Object.values(run.stats.dmg).reduce((a, b) => a + b, 0) || 1;
-  return { you: (run.stats.dmg.you || 0) / all, sh: (run.stats.dmg.shade || 0) / all, win: run.over && run.over.win, w: run.over ? run.over.waves : run.wave, secs, ff, run };
+  return { you: (run.stats.dmg.you || 0) / all, sh: (run.stats.dmg.shade || 0) / all, win: run.over && run.over.win, w: run.over ? run.over.waves : run.wave, secs, ff, f3, dent, fell, run };
 }
 module.exports = { play, goodHolds, goodNudge };
 
@@ -115,17 +116,19 @@ if (require.main === module) {
   const L = n => Object.fromEntries(FAMS.map(f => [f, n]));
   // Teams a player has at the start, after some summons, and at the end.
   const R = MM.STARTERS, first = R.map(g => g === 'huaxiong' ? 'guanyu' : g), some = ['taishici', 'zhangfei', 'guanyu', 'luxun', 'huatuo', 'simayi'], end = ['huangzhong', 'zhaoyun', 'guanyu', 'zhouyu', 'liubei', 'zhugeliang'];
-  const T = { new: [{}, first, 0, 0, [[0,0],[1,0],[2,0],[4,0],[0,1],[4,1]]], some: [mid, some, 2, 2, [[2,0],[4,0],[5,0],[0,1],[2,1],[4,1],[0,2]]], end: [full, end, 5, 4, [[4,1],[0,2],[2,2],[4,2],[5,0],[5,1],[5,2]]] };
+  const T = { new: [{}, first, 0, 0, [[0,0],[1,0],[2,0],[4,0],[0,1]]], some: [mid, some, 2, 2, [[0,0],[2,0],[4,0],[5,0],[0,1],[2,1],[0,2]]], end: [full, end, 5, 4, [[2,0],[4,1],[0,2],[2,2],[5,0],[5,1],[5,2]]] };
   for (const k in T) { const [ups, tm, plus, rank, at] = T[k], lvl = Object.fromEntries(FAMS.map(f => [f, { new: 1, some: 15, end: 40 }[k]])); for (const [stage, diff] of at) for (const skill of [0, 1]) jobs.push([`${k} s${stage + 1} d${diff} ${skill ? 'careful' : 'casual'}`, { stage, diff, ups, lvl, team: map(tm), lead: tm[2], plus: up(tm, plus), rank }, skill]); }
   jobs.push(['rare s1 d0 careful', { stage: 0, diff: 0, ups: {}, team: map(R) }, 1], ['rare s1 d0 casual', { stage: 0, diff: 0, ups: {}, team: map(R) }, 0]);
   // One hero at a time in the same team, so no hero is a trap.
   for (const g of MM.HEROES) jobs.push([`hero ${g} ${MM.GENS[g].rar}`, { stage: 2, diff: 1, ups: mid, rank: 2, lvl: L(15), team: { ...map(some), [MM.GENS[g].fam]: g } }, 1]);
+  // A whole team of one rarity, everything else the same: rarer has to be better.
+  for (const r of ['R', 'SR', 'SSR', 'UR']) for (const skill of [0, 1]) jobs.push([`team of ${r} ${skill ? 'careful' : 'casual'}`, { stage: 2, diff: skill, ups: mid, rank: 2, lvl: L(15), team: map(MM.byRar(r)) }, skill]);
   for (const depth of [2, 5, 8, 10]) for (const skill of [0, 1]) jobs.push([`depth ${depth} s3 ${skill ? 'careful' : 'casual'}`, { stage: 2, diff: 1, depth, ups: full, rank: 4, lvl: L(45), team: map(end), plus: up(end, 5) }, skill]);
   MM.DAILY.forEach((d, i) => { for (const skill of [0, 1]) jobs.push([`daily ${d.id}+${MM.DAILY[(i + 3) % 7].id} s${i % 3 + 1} ${skill ? 'careful' : 'casual'}`, { stage: i % 3, diff: 1, ups: {}, team: map(some), daily: [d.id, MM.DAILY[(i + 3) % 7].id] }, skill]); });
   jobs.push(['endless end careful', { endless: true, ups: full, rank: 4, lvl: L(45), team: map(end), plus: up(end, 5) }, 1]);
   if (process.argv[3]) { const re = new RegExp(process.argv[3]); jobs.splice(0, jobs.length, ...jobs.filter(j => re.test(j[0]))); }
-  const go = ([label, o, skill]) => { let ff = 0, fw = 0, sp = 0, w = 0, wv = 0, fu = 0, fi = 0, s = 0, ln = 0, st = 0, yo = 0, sh = 0; for (let i = 0; i < N; i++) { const r = play({ ...o, seed: label + i }, skill); w += r.win ? 1 : 0; fu += r.run.stats.fused || 0; fi += r.run.fights; sp += r.run.stats.spins; if (r.ff != null) { fw++; ff += r.ff; } yo += r.you; sh += r.sh; wv += r.w; s += r.secs; ln += r.run.stats.lines / Math.max(1, r.run.stats.spins); st += r.run.over ? r.run.over.silver : 0; }
-    return label.padEnd(30) + ' win ' + String(Math.round(100 * w / N)).padStart(3) + '%  steps ' + (wv / N).toFixed(1).padStart(4) + '  battle min ' + (s / N / 60).toFixed(1).padStart(4) + '  lines/spin ' + (ln / N).toFixed(2) + '  silver ' + (st / N).toFixed(0) + '  you ' + (100 * yo / N).toFixed(0) + '% shades ' + (100 * sh / N).toFixed(0) + '%  fights ' + (fi / N).toFixed(1) + '  fused ' + (fu / N).toFixed(1) + '  first fuse ' + (ff / Math.max(1, fw)).toFixed(1) + ' in ' + Math.round(100 * fw / N) + '%  spins ' + (sp / N).toFixed(0); };
+  const go = ([label, o, skill]) => { let f3 = 0, t3 = 0, de = 0, fe = 0, ends = [], ff = 0, fw = 0, sp = 0, w = 0, wv = 0, fu = 0, fi = 0, s = 0, ln = 0, st = 0, yo = 0, sh = 0; for (let i = 0; i < N; i++) { const r = play({ ...o, seed: label + i }, skill); w += r.win ? 1 : 0; de += r.dent; fe += r.fell; if (!r.win) ends.push(r.run.wave + (r.run.node.k === 'boss' ? 'G' : r.run.node.k === 'elite' ? 'E' : '')); if (r.f3 != null) { t3++; f3 += r.f3; } fu += r.run.stats.fused || 0; fi += r.run.fights; sp += r.run.stats.spins; if (r.ff != null) { fw++; ff += r.ff; } yo += r.you; sh += r.sh; wv += r.w; s += r.secs; ln += r.run.stats.lines / Math.max(1, r.run.stats.spins); st += r.run.over ? r.run.over.silver : 0; }
+    return label.padEnd(30) + ' win ' + String(Math.round(100 * w / N)).padStart(3) + '%  steps ' + (wv / N).toFixed(1).padStart(4) + '  battle min ' + (s / N / 60).toFixed(1).padStart(4) + '  silver ' + (st / N).toFixed(0) + '  you ' + (100 * yo / N).toFixed(0) + '% shades ' + (100 * sh / N).toFixed(0) + '%  fights ' + (fi / N).toFixed(1) + '  fused ' + (fu / N).toFixed(1) + '  first fuse ' + (ff / Math.max(1, fw)).toFixed(1) + ' in ' + Math.round(100 * fw / N) + '%  spins ' + (sp / N).toFixed(0) + '  3 stars at ' + (f3 / Math.max(1, t3)).toFixed(1) + ' in ' + Math.round(100 * t3 / N) + '%  wall hit in ' + Math.round(100 * de / Math.max(1, fi)) + '%, hero down in ' + Math.round(100 * fe / Math.max(1, fi)) + '% of fights  fell at ' + ends.sort((a, b) => parseInt(a) - parseInt(b)).join(' '); };
   if (process.send) process.on('message', i => { if (i < 0) process.exit(); process.send([i, go(jobs[i])]); });
   else {
     const out = []; let next = 0, left = jobs.length;

@@ -6,8 +6,9 @@ const { FAMS, SYMS, FAM, KINGS, KING_AT, GENS, RAR, OATHS, FEATS, STARTERS, PLUS
 
 const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]], VEES = [[0,4,2],[6,4,8]], ELLS = [[0,6,8],[2,8,6]];
 const lines = run => [...LINES, ...(run && M(run, 'rails') ? VEES : []), ...(run && M(run, 'corners') ? ELLS : [])];
-const EVO = { 1: 1, 2: 2 };       // feed points to the next star: two of the same always make the next one
-const LV = 3;                      // feed points per level after that
+// Merges to the next star. Two of the same always make 2 stars. The third star is the hard one, and the rarer the hero the longer it takes.
+const THIRD = { R: 8, SR: 9, SSR: 10, UR: 12 };
+const LV = 3, LVUP = .5;           // merges for the first level after that, and how many more each level costs
 const GIFT = 4;                     // spins without a line before the gift serves
 const BENCH = 5, CELLS = 8, SHADES = 5;
 const xpNeed = lv => 4 + lv;        // you: about one level a fight
@@ -49,7 +50,7 @@ function mods(run) {
   for (const c of run.relics) add(RELICS[c].m);
   for (const d of duos(run)) add(d.m);
   if (run.omen) add(OMENS[run.omen].m);
-  for (let i = 0; i < (run.depth || 0); i++) { add(DEPTHS[i].m); add({ monHp: .18 }); }
+  for (let i = 0; i < (run.depth || 0); i++) { add(DEPTHS[i].m); }
   for (const k in run.hunter.skills) add(SKILLS[k].m, run.hunter.skills[k]);
   if (run.pal) add(PALS[run.pal].m);
   for (const d of run.daily || []) add(DAILY.find(x => x.id === d).m);
@@ -115,13 +116,19 @@ function newRun(o) {
   return run;
 }
 // ---------- the road ----------
-// A journey is made of acts, an act of `rows` steps and a general at the end. The first campaign is shorter on Easy.
+// A journey is made of acts, an act of `rows` steps and a general at the end. The first campaign is shorter on Normal.
 const acts = run => run.endless ? Infinity : run.daily || run.stage === 0 && run.diff === 0 ? 2 : DIFFS[run.diff].acts;
 const rows = run => run.rows || (run.daily || run.stage === 0 && run.diff === 0 ? 7 : DIFFS[run.diff].rows);
 const waves = run => acts(run) * (rows(run) + 1);
 const lastAct = run => run.act >= acts(run) - 1;
 // How tough enemies are: it follows the steps walked, not the battles fought, so the long way round is worth it.
 const lvl = run => run.trial ? run.trial : 1 + (run.wave - 1) * .62;
+// Danger: one number for how strong enemies are, the same everywhere. Every step adds 1, a new act, a later campaign, a harder mode and
+// some Trials add a fixed amount, and so do elites. The battle turns it into health and damage with one steady curve.
+const CLIMB = { act: 5, stage: 1, elite: 2, boss: 0, daily: 2 };
+const danger = (run, k = run.node?.k, wave = run.wave, act = run.act) => wave + act * CLIMB.act + run.stage * CLIMB.stage + (run.daily ? CLIMB.daily : DIFFS[run.diff].danger) + M(run, 'danger') + (CLIMB[k] && (k === 'elite' || k === 'boss') ? CLIMB[k] : 0);
+// The first and the last Danger of a journey, before it starts.
+const dangers = o => { const add = o.stage * CLIMB.stage + DIFFS[o.diff].danger + DEPTHS.slice(0, o.depth || 0).reduce((a, d) => a + (d.m.danger || 0), 0); return [1 + add, waves(o) + (acts(o) - 1) * CLIMB.act + add]; };
 const waveKind = run => run.node?.k === 'boss' ? 'boss' : run.node?.k === 'elite' ? 'elite' : 'wave';
 const bossOf = run => { const S = STAGES[(run.stage + Math.floor(run.act / 3)) % STAGES.length]; return (run.endless ? run.act % 3 === 2 : lastAct(run)) ? S.boss : 'x_' + S.mid[Math.min(1, run.act % 3)]; };
 // Four walkers cross the act from bottom to top and never cross each other's road. Where they step, a place appears.
@@ -157,7 +164,7 @@ function walk(run, c) {
   const r = run.node ? run.node.r + 1 : 0, k = run.map[r][c].k; run.node = { r, c, k }; run.path.push(c); run.wave = run.act * (rows(run) + 1) + r + 1; run.joined = null; run.rerolls = 0; emit(run, 'step');
   if (NODES[k].w === 0 && k === 'chest') { run.phase = 'reward'; const n = 12 + Math.round(lvl(run) * 3); run.coins += n; run.found = null; run.offer = { kind: 'chest', coins: n, opts: orCoins(run, relicOpts(run, 2, 2)) }; }
   else if (k === 'event') { run.phase = 'reward'; let pool = Object.keys(EVENTS).filter(e => !run.tales.includes(e)); if (!pool.length) { run.tales = []; pool = Object.keys(EVENTS); } run.tale = pick(run, pool); run.tales.push(run.tale); emit(run, 'door'); }
-  else if (k === 'camp') { run.phase = 'reward'; run.camp = { pts: [2, 5, 9][Math.min(2, run.act)] }; }
+  else if (k === 'camp') { run.phase = 'reward'; run.camp = { pts: [2, 3, 4][Math.min(2, run.act)] }; }
   else if (k === 'shop') { run.phase = 'reward'; run.shop = stock(run); }
   else openWave(run);
   return k;
@@ -175,7 +182,7 @@ function rest(run, what, p) {
 const PRICE = { 1: 55, 2: 90, 3: 150 };
 function stock(run) {
   const more = 1 + .12 * run.act, items = relicOpts(run, 3).map(o => ({ ...o, c: Math.round(PRICE[RELICS[o.id].r] * more) }));
-  const s = Math.min(3, 1 + run.act); for (let i = 0; i < 2; i++) items.push({ t: 'hero', f: formOf(run, pick(run, FAMS), s), c: [30, 75, 170][s - 1] });
+  const s = Math.min(2, 1 + run.act); for (let i = 0; i < 2; i++) items.push({ t: 'hero', f: formOf(run, pick(run, FAMS), s), c: [35, 80][s - 1] });
   items.push({ ...markOpt(run), c: 45 }, { t: 'fix', n: 6, c: 30 });
   const small = FAMS.filter(f => run.deck[f] > 0).sort((a, b) => run.deck[a] - run.deck[b])[0]; if (small && FAMS.filter(f => run.deck[f] > 0).length > 2) items.push({ t: 'cut', cut: small, c: 50 });
   return { items };
@@ -186,10 +193,10 @@ const leave = run => { if (!run.shop) return false; toRoad(run); return true; };
 const has = (run, id) => run.feat >= FEATS.find(f => f.id === id).at;
 // The form a rune stands for: the team's hero of that class, with that many stars.
 const formOf = (run, fam, star = 1) => run.team[fam] + (star > 1 ? Math.min(3, star) : '');
-// Heroes arrive with more stars as the journey goes on: half of them from act 2, all of them from act 3, and some with 3 stars after that.
-const drawn = (run, fam, more = 0) => { const a = run.act, x = rnd(run); return formOf(run, fam, 1 + more + M(run, 'starUp') + (a > 1 || a === 1 && x < .5 ? 1 : 0) + (a > 2 && x < .3 ? 1 : 0)); };
+// More heroes arrive with 2 stars as the journey goes on: one in four in act 2, half in act 3. Nobody ever arrives with 3: that star is made.
+const drawn = (run, fam, more = 0) => { const x = rnd(run); return formOf(run, fam, Math.min(2, 1 + more + M(run, 'starUp') + (x < Math.min(.75, run.act * .25) ? 1 : 0))); };
 // Guests come from outside the team when they can.
-const guest = run => { const all = MM.byRar('UR'), away = all.filter(g => run.team[GENS[g].fam] !== g); return pick(run, away.length ? away : all) + 3; };
+const guest = run => { const all = MM.byRar('UR'), away = all.filter(g => run.team[GENS[g].fam] !== g); return pick(run, away.length ? away : all) + 2; };
 function newOrder(run) {
   if (!has(run, 'quests')) return;
   const pool = ORDERS.filter((o, i) => i !== run.orderIdx && (!o.hard || run.fights > 2));
@@ -328,7 +335,7 @@ function takeGift(run, fam) {
 }
 
 // ---------- heroes ----------
-const newUnit = (run, f) => ({ id: run.uid++, f, xp: 0, lv: 0, mass: [1, 2, 4, 8][FORMS[f].star - 1], pw: [] });
+const newUnit = (run, f) => ({ id: run.uid++, f, xp: 0, lv: 0, mass: [1, 2, 2 + (THIRD[GENS[FORMS[f].gen].rar] || 0), 12][FORMS[f].star - 1], pw: [] });
 const fielded = run => run.board.filter(Boolean).length;
 const body = f => FORMS[f].base || FAM[FORMS[f].fam];
 const isTank = f => !!(FORMS[f].taunt || FAM[FORMS[f].fam].taunt && !FORMS[f].base);
@@ -385,7 +392,7 @@ function fuse(run, a, b) {
   givePower(run, u); if (!run.fused.includes(id)) run.fused.push(id); emit(run, 'fuse', 1, id); run.stats.fused = (run.stats.fused || 0) + 1; checkBond(run);
   return { u, id, at: to };
 }
-const need = u => EVO[FORMS[u.f].star] || LV;
+const need = (u, star = FORMS[u.f].star, lv = u.lv) => star === 1 ? 1 : star === 2 ? THIRD[GENS[FORMS[u.f].gen].rar] : LV + Math.floor(lv * LVUP);
 // A random power, up to four on one hero and six on a fused one. The page reads the event to show the roll.
 function givePower(run, u) {
   if (u.pw.length >= cap(u)) return null;
@@ -403,7 +410,7 @@ function rerollPower(run, p, i) {
 function outcome(eater, food, bonus = 0) {
   const pts = feedValue(eater, food) + bonus, n = need(eater), to = eater.xp + pts, star = FORMS[eater.f].star;
   if (star < 3) return { pts, n, to, up: to >= n ? 'star' : null, star: star + 1 };
-  const lv = Math.floor(to / n); return { pts, n, to, up: !lv ? null : Math.floor((eater.lv + lv) / 2) > Math.floor(eater.lv / 2) && eater.pw.length < cap(eater) ? 'power' : 'level' };
+  let lv = 0; for (let x = to; x >= need(eater, star, eater.lv + lv); lv++) x -= need(eater, star, eater.lv + lv); return { pts, n, to, up: !lv ? null : Math.floor((eater.lv + lv) / 2) > Math.floor(eater.lv / 2) && eater.pw.length < cap(eater) ? 'power' : 'level' };
 }
 // How a merge turned out. `run.unl` counts plain merges since the last lucky one.
 const luckOf = run => Math.min(.75, LUCK.great + LUCK.perfect + LUCK.wonder + (run.unl || 0) * LUCK.pity);
@@ -423,11 +430,11 @@ function gain(run, u, pts) {
   return FORMS[u.f].star - from;
 }
 // How many points are still missing for the next star or level once `pts` have been added.
-function toNext(u, pts) { let star = FORMS[u.f].star, xp = u.xp + pts, n = need(u); while (xp >= n) { xp -= n; n = EVO[++star] || LV; } return n - xp; }
+function toNext(u, pts) { let star = FORMS[u.f].star, xp = u.xp + pts, n = need(u); while (xp >= n) { xp -= n; n = need(u, ++star); } return n - xp; }
 function feed(run, a, b) {
   const food = at(run, a), eater = at(run, b);
   if (!food || !eater || food === eater || !canMerge(eater, food)) return null;
-  const luck = rollMerge(run), base = feedValue(eater, food) + M(run, 'mergeUp'), pts = luck === 'great' ? base * 2 : luck ? Math.max(base * 2, base + toNext(eater, base)) : base;
+  const luck = rollMerge(run), base = feedValue(eater, food) + M(run, 'mergeUp'), pts = base * (luck === 'great' ? 2 : luck ? 3 : 1);
   run[a.z][a.i] = null;
   for (const k of food.pw) if (eater.pw.length < cap(eater) && !eater.pw.includes(k)) eater.pw.push(k);
   const up = gain(run, eater, pts); if (luck === 'wonder') { givePower(run, eater); emit(run, 'wonder'); }
@@ -453,11 +460,13 @@ function checkBond(run) {
 // Kills charge a free spin. At most three wait at a time.
 function rushUp(run, n) { run.rush += n; while (run.rush >= lim.rush(run)) { if (run.rushN >= 3) { run.rush = lim.rush(run); break; } run.rush -= lim.rush(run); run.rushN++; emit(run, 'rush'); } }
 
+// What rarity adds. A fused hero takes after the two it was made of, so rare parents make a stronger one.
+const rarK = (u, G = GENS[FORMS[u.f].gen]) => u.par ? 1.34 * (RAR[GENS[u.par[0]].rar].k + RAR[GENS[u.par[1]].rar].k) / 2 : RAR[G.rar].k;
 // Final numbers for one hero in its place.
 function stats(run, u, cell = 4) {
   const F = FORMS[u.f], G = GENS[F.gen], B = body(u.f), g = k => F[k] ?? B[k] ?? 0, fams = famsOf(u.f), each = k => fams.reduce((a, f) => a + M(run, k + f), 0);
   const drill = fams.reduce((a, f) => a + (run.lvl[f] || 1) - 1, 0) / fams.length, fp = F.star > 3 ? 1 + M(run, 'fusePow') : 1;
-  const mul = F.mul * fp * RAR[G.rar].k * (1 + PLUSK * (u.plus ?? run.plus[F.gen] ?? 0)) * (1 + LVK * drill);
+  const mul = F.mul * fp * rarK(u, G) * (1 + PLUSK * (u.plus ?? run.plus[F.gen] ?? 0)) * (1 + LVK * drill);
   const P = {}; for (const p of u.pw) for (const k in POWERS[p].m) P[k] = (P[k] || 0) + POWERS[p].m[k];
   const fl = kings(run), X = {}, more = 1 + M(run, 'bond');
   for (const k in KINGS) if (fl[k].tier) X[KINGS[k].key] = KINGS[k].v[fl[k].tier - 1] * more;
@@ -588,7 +597,7 @@ function takeOmen(run, id) {
 // On a very long road the relics can run out. Then there are coins.
 const orCoins = (run, o) => o.length ? o : [{ t: 'coins', n: 100 + Math.round(lvl(run) * 6) }];
 function quickOpts(run) {
-  const o = [{ t: 'coins', n: 38 + Math.round(lvl(run) * 3) }], s = 1 + (run.act > 1 ? 1 : 0);
+  const o = [{ t: 'coins', n: 38 + Math.round(lvl(run) * 3) }], s = 1;
   if (run.hp < lim.wall(run)) o.push({ t: 'fix', n: 6 });
   o.push({ t: 'hero', f: formOf(run, pick(run, FAMS), s) }); if (run.fights > 4) o.push({ t: 'hero', f: formOf(run, pick(run, FAMS), s + 1) });
   return o;
@@ -717,7 +726,7 @@ function endWave(run, r) {
   const silver = Math.round((17 + (boss ? 40 : run.lastKind === 'elite' ? 15 : 0)) * payMul(run) + .22 * run.rate), scr = boss ? 2 : run.lastKind === 'elite' ? 1 : 0; run.got.silver += silver; run.got.scr += scr;
   run.pay = { base, inter, silver, scr };
   if (boss && lastAct(run)) { run.over = { win: true }; run.phase = 'over'; return finish(run); }
-  if (run.joined) arrive(run, run.joined + Math.min(3, 2 + run.act));
+  if (run.joined) arrive(run, run.joined + 2);
   // The third battle brings one more place on the field, and so does every act.
   if (run.fights === 3) run.table++;
   run.offer = makeOffer(run);
@@ -737,10 +746,9 @@ function finish(run) {
   return run.over;
 }
 
-const wavePower = run => STAGES[run.stage].pow * (run.daily ? 1.1 : DIFFS[run.diff].hp * Math.pow(DIFFS[run.diff].grow, lvl(run) - 1 + (run.depth || 0) * .6));
 
-MM.core = { cap, acts, rows, lvl, lastAct, bossOf, nextCols, walk, rest, buy, leave, drawMap, canFuse, fuseCost, fuseInto, fusePairs, fuse, famsOf, body, drawn, LVK, LINES, lines, duos, blood, canNudge, rushUp, relicOpts, omenOpts, luckOf, givePower, outcome, rerollCost, rerollPower, has, formOf, guest, canMerge, kings, oaths, EVO, LV, GIFT, BENCH, CELLS, rnd, ri, pick, weighted, hash, emit, mods, M, dirty, lim, newRun, waves, waveKind, wins, spin, canSpin,
+MM.core = { cap, acts, rows, lvl, lastAct, bossOf, nextCols, walk, rest, buy, leave, drawMap, canFuse, fuseCost, fuseInto, fusePairs, fuse, famsOf, body, drawn, LVK, LINES, lines, duos, blood, canNudge, rushUp, relicOpts, omenOpts, luckOf, givePower, outcome, rerollCost, rerollPower, has, formOf, guest, canMerge, kings, oaths, LV, GIFT, BENCH, CELLS, rnd, ri, pick, weighted, hash, emit, mods, M, dirty, lim, newRun, waves, waveKind, wins, spin, canSpin,
   nudge, toggleHold, giftReady, giftChoices, takeGift, arrive, newUnit, fielded, sell, sellValue, move, feed, feedValue, gain, need,
-  stats, power, choose, reroll, endWave, openWave, wavePower, takeRelic, makeOffer, isTank, isMelee, at, fillReels,
+  stats, power, choose, reroll, endWave, openWave, rarK, danger, dangers, CLIMB, THIRD, takeRelic, makeOffer, isTank, isMelee, at, fillReels,
   xpNeed, charge, gainXp, hunterStats, shadeStats, skillOpts, takeSkill, takeShade, palCharge, answer, canAnswer, units };
 })();

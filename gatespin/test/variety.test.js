@@ -11,14 +11,14 @@ const B = (z, i) => ({ z, i }), G = 'archer guard breaker pyro cleric frost'.spl
 test('merges turn out lucky about as often as promised, and a dry spell raises the chance', () => {
   const r = run(), n = { plain: 0, great: 0, perfect: 0, wonder: 0 }; let first = 0, firsts = 0, dry = 0, top = 0;
   for (let i = 0; i < 6000; i++) { r.board.fill(null); r.bench.fill(null); const p = C.luckOf(r); if (!r.unl) firsts++; const was = r.unl; put(r, 'board', 0, 'archer'); put(r, 'bench', 0, 'archer'); const q = C.feed(r, B('bench', 0), B('board', 0)); n[q.luck || 'plain']++; if (!was && q.luck) first++; dry = q.luck ? 0 : dry + 1; top = Math.max(top, dry); assert.equal(C.luckOf(r) > p, !q.luck && p < .75); r.ev.length = 0; }
-  assert.ok(Math.abs(first / firsts - .32) < .04, 'first chance ' + first / firsts); assert.ok(n.great > n.perfect && n.perfect > n.wonder && n.wonder > 50); assert.ok(top < 20);
+  assert.ok(Math.abs(first / firsts - (MM.LUCK.great + MM.LUCK.perfect + MM.LUCK.wonder)) < .04, 'first chance ' + first / firsts); assert.ok(n.great > n.perfect && n.perfect > n.wonder && n.wonder > 50); assert.ok(top < 28);
 });
-test('great counts double, perfect fills the star, wonder also rolls a power', () => {
+test('great counts double, perfect three times, wonder also rolls a power', () => {
   const seen = new Set();
   for (let i = 0; i < 400 && seen.size < 4; i++) { const r = run({ seed: 'm' + i }), u = put(r, 'board', 0, 'taishici2'); put(r, 'bench', 0, 'archer'); const q = C.feed(r, B('bench', 0), B('board', 0)); seen.add(q.luck);
-    if (!q.luck) assert.equal(u.xp, 1); if (q.luck === 'great') { assert.equal(MM.FORMS[u.f].star, 3); assert.equal(u.xp, 0); } if (q.luck === 'perfect') { assert.equal(MM.FORMS[u.f].star, 3); assert.equal(u.pw.length, 1); } if (q.luck === 'wonder') assert.equal(u.pw.length, 2); }
+    assert.equal(u.xp, { great: 2, perfect: 3, wonder: 3 }[q.luck] || 1); assert.equal(u.pw.length, q.luck === 'wonder' ? 1 : 0); }
   assert.equal(seen.size, 4);
-  for (let i = 0, hit = 0; !hit; i++) { const r = run({ seed: 'n' + i }), u = put(r, 'board', 0, 'taishici'); put(r, 'bench', 0, 'archer'); if (C.feed(r, B('bench', 0), B('board', 0)).luck === 'perfect') { hit = 1; assert.equal(MM.FORMS[u.f].star, 3); } }
+  for (let i = 0, hit = 0; !hit; i++) { const r = run({ seed: 'n' + i }), u = put(r, 'board', 0, 'taishici'); put(r, 'bench', 0, 'archer'); if (C.feed(r, B('bench', 0), B('board', 0)).luck === 'perfect') { hit = 1; assert.equal(MM.FORMS[u.f].star, 2); assert.equal(u.xp, 2); } }
 });
 test('the merge preview matches what a plain merge does', () => {
   for (const [f, xp, lv] of [['archer', 0, 0], ['archer', 1, 0], ['taishici2', 3, 0], ['taishici3', 0, 0], ['taishici3', 2, 0], ['taishici3', 2, 1]]) for (let i = 0; i < 12; i++) {
@@ -91,7 +91,7 @@ test('extra lines only win with their relic', () => { const g = ['archer', 'guar
 const auto = (o, sk = 1) => { const w = play({ seed: 'z', ...o }, sk); assert.ok(w); return w; };
 test('every omen can be picked and played', () => { for (const id in OMENS) { const r = C.newRun({ seed: 'o' + id, omens: true }); r.offer.opts[0].id = id; C.choose(r, 0); if (r.offer) C.choose(r, 0); assert.equal(r.phase, 'road'); assert.equal(r.omen, id); assert.ok(r.hp > 0 && C.lim.hands(r) > 0); assert.ok(SV.cleanRun(JSON.parse(JSON.stringify(r))), id); } });
 test('every twist starts a fight that can end', () => { for (const id in TWISTS) for (const w of [5, 13]) { const r = run(); put(r, 'board', 0, 'zhoutai3'); put(r, 'board', 5, 'taishici3'); r.wave = w; r.twist = id; const b = BT.start(r); let n = 0; while (!b.done && n++ < 9000) BT.step(b); assert.ok(b.done, id + ' ' + w); } });
-test('runs with omens end at every depth, and deeper is harder on paper', () => { for (let d = 0; d <= DEPTHS.length; d++) auto({ stage: d % 6, diff: 1, depth: d, omens: true, seed: 'd' + d }, d % 2); const a = run({ depth: 2 }), b = run({ depth: 7 }); assert.ok(C.M(b, 'monHp') > C.M(a, 'monHp')); });
+test('runs with omens end at every depth, and deeper is harder on paper', () => { for (let d = 0; d <= DEPTHS.length; d++) auto({ stage: d % 6, diff: 1, depth: d, omens: true, seed: 'd' + d }, d % 2); const a = run({ depth: 2 }), b = run({ depth: 7 }); assert.ok(C.danger(b) > C.danger(a)); });
 test('every pair is two real relics and pays when both are held', () => { for (const d of DUOS) { assert.ok(RELICS[d.a] && RELICS[d.b], d.id); const r = run(); r.relics.push(d.a); assert.equal(C.duos(r).length, 0); r.relics.push(d.b); assert.deepEqual(C.duos(r).map(x => x.id), [d.id]); } });
 test('relics that are still locked are never offered', () => { for (let i = 0; i < 80; i++) { const r = run({ seed: 'k' + i, known: 3 }); r.wave = 10; for (const o of C.relicOpts(r, 3)) assert.ok(NEWR.indexOf(o.id) < 3, o.id); } });
 test('made-up marks, omens, powers and heroes in a saved run are refused', () => {
@@ -105,11 +105,34 @@ test('the leader is on the field when a run starts, and only a team member can l
 });
 
 // ---------- time to build ----------
-test('two of the same always make the next star, and eight in all make a fusion', () => {
+test('two of the same always make 2 stars, the third star costs more for rarer heroes, and nobody arrives with it', () => {
   const r = C.newRun({ seed: 'two' }); r.board.fill(null); r.bench.fill(null); const luck = MM.LUCK, keep = { ...luck }; Object.assign(luck, { great: 0, perfect: 0, wonder: 0, pity: 0 });
   const put = (i, f) => { r.board[i] = C.newUnit(r, f); }; put(0, 'zhangfei'); put(1, 'zhangfei'); C.feed(r, { z: 'board', i: 1 }, { z: 'board', i: 0 }); assert.equal(r.board[0].f, 'zhangfei2');
-  put(1, 'zhangfei2'); C.feed(r, { z: 'board', i: 1 }, { z: 'board', i: 0 }); assert.equal(r.board[0].f, 'zhangfei3'); assert.equal(r.board[0].mass, 4); put(1, 'zhouyu3'); assert.ok(C.fuse(r, { z: 'board', i: 0 }, { z: 'board', i: 1 })); Object.assign(luck, keep);
+  put(1, 'zhangfei2'); C.feed(r, { z: 'board', i: 1 }, { z: 'board', i: 0 }); assert.equal(r.board[0].f, 'zhangfei2'); assert.equal(r.board[0].xp, 2);
+  const { R, SR, SSR, UR } = C.THIRD; assert.ok(R < SR && SR < SSR && SSR < UR); for (const g of MM.HEROES) { put(0, g + '2'); let n = 0; while (FORMS[r.board[0].f].star < 3) { put(1, g); C.feed(r, { z: 'board', i: 1 }, { z: 'board', i: 0 }); n++; } assert.equal(n, C.THIRD[GENS[g].rar], g); }
+  put(0, 'zhangfei3'); put(1, 'zhouyu3'); assert.ok(C.fuse(r, { z: 'board', i: 0 }, { z: 'board', i: 1 })); Object.assign(luck, keep);
+  for (const act of [0, 1, 2, 5]) { const q = C.newRun({ seed: 'late' + act }); q.act = act; for (let i = 0; i < 200; i++) assert.ok(FORMS[C.drawn(q, 'guard', i % 3)].star < 3); }
 });
+test('a fused hero takes after its parents: rarer ones make a stronger one', () => {
+  const made = (a, b) => { const r = C.newRun({ seed: 'par' }); r.board.fill(null); r.board[0] = C.newUnit(r, a); r.board[1] = C.newUnit(r, b); const q = C.fuse(r, { z: 'board', i: 0 }, { z: 'board', i: 1 }); return [q.id, C.rarK(q.u)]; };
+  const of = (f, rar) => MM.HEROES.find(g => GENS[g].fam === f && GENS[g].rar === rar) + 3, k = ['R', 'SR', 'SSR', 'UR'].map(x => made(of('guard', x), of('pyro', x))); assert.equal(new Set(k.map(x => x[0])).size, 1); for (let i = 1; i < 4; i++) assert.ok(k[i][1] > k[i - 1][1]);
+});
+test('each level costs a little more than the last, and the preview counts them right', () => {
+  const r = C.newRun({ seed: 'lv' }), u = C.newUnit(r, 'zhangfei3'); let last = 0; for (let i = 0; i < 12; i++) { const n = C.need(u); assert.ok(n >= last); last = n; const p = C.outcome(u, { f: 'zhangfei', mass: n - u.xp, pw: [] }); assert.ok(p.up); C.gain?.(r, u, n) ?? (u.lv++); } assert.ok(last > 5);
+});
+
+// ---------- one steady climb ----------
+test('Danger goes up by one each step and by the same jump each act, in every campaign and mode', () => {
+  for (let stage = 0; stage < 6; stage++) for (let diff = 0; diff < 3; diff++) { const r = C.newRun({ seed: 'dg', stage, diff }), n = C.rows(r) + 1, d = (act, y) => C.danger(r, 'fight', act * n + y + 1, act);
+    for (let act = 0; act < C.acts(r); act++) { for (let y = 1; y < n; y++) assert.equal(d(act, y) - d(act, y - 1), 1); if (act) assert.equal(d(act, 0) - d(act - 1, n - 1), 1 + C.CLIMB.act); }
+    const [a, b] = C.dangers({ stage, diff }); assert.equal(a, d(0, 0)); assert.equal(b, C.danger(r, 'boss', C.waves(r), C.acts(r) - 1)); }
+});
+test('later campaigns, harder modes, elites and Trials only ever add Danger, and each point is worth the same', () => {
+  const at = o => C.danger(C.newRun({ seed: 'q', ...o }), 'fight', 1, 0); for (let i = 1; i < 6; i++) assert.ok(at({ stage: i }) > at({ stage: i - 1 })); for (let i = 1; i < 3; i++) assert.ok(at({ diff: i }) > at({ diff: i - 1 }));
+  for (let i = 1; i <= DEPTHS.length; i++) assert.ok(at({ diff: 1, depth: i }) >= at({ diff: 1, depth: i - 1 })); const r = run(); assert.ok(C.danger(r, 'elite') > C.danger(r, 'fight'));
+  const k = MM.battle.risk; for (let d = 2; d < 60; d++) for (const i of [0, 1]) assert.ok(Math.abs(k(d)[i] / k(d - 1)[i] - k(2)[i]) < 1e-9);
+});
+test('the furthest step of each campaign is kept in the save', () => { hall(1); SV.S.far = { '0-0': 9, '3-1': 14, '9-9': 4 }; const s = SV.decode(SV.code()); assert.deepEqual(s.far, { '0-0': 9, '3-1': 14 }); });
 test('spins, nudges, merges and fusions stay open on the road, and every stop makes spins cheap again', () => {
   const r = C.newRun({ seed: 'rest' }); assert.equal(r.phase, 'road'); r.coins = 500; const c0 = C.lim.spin(r); assert.ok(C.spin(r)); assert.ok(C.spin(r)); assert.ok(C.lim.spin(r) > c0); assert.ok(C.nudge(r, 1)); assert.equal(r.phase, 'road');
   C.walk(r, C.nextCols(r)[0]); assert.equal(r.phase, 'prep'); assert.equal(C.lim.spin(r), c0); C.spin(r); r.phase = 'battle'; C.endWave(r, { win: true, lost: 0, ko: 0 }); assert.equal(C.canSpin(r), false); assert.equal(C.choose(r, 0) !== null, true); assert.equal(r.phase, 'road'); assert.equal(C.lim.spin(r), c0); assert.ok(C.canSpin(r));

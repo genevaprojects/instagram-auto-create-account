@@ -151,7 +151,7 @@ const MARKS = {
 };
 
 // Every merge rolls for luck. The chance grows a little each time nothing special happens.
-const LUCK = { great: .2, perfect: .09, wonder: .03, pity: .04 };
+const LUCK = { great: .16, perfect: .06, wonder: .02, pity: .03 };
 // Powers are rolled at random: at 3 stars, at every second level and on a Wonder merge.
 const POWERS = {
   storm:  { name: 'Stormtouched', desc: 'Hits can call lightning on another enemy.', col: '#c79bff', m: { zap: .25 } },
@@ -200,16 +200,16 @@ const TWISTS = {
 
 // Trials: for players who find Hard easy. Each one keeps the rules of all the ones above it, and adds 18% enemy health of its own.
 const DEPTHS = [
-  { desc: 'Enemies have 25% more health.', m: { monHp: .25 } },
+  { desc: 'Danger +2 in every battle.', m: { danger: 2 } },
   { desc: 'Spins cost 1 more.', m: { spinDisc: -1 } },
   { desc: 'The wall loses 4 health.', m: { wall: -4 } },
   { desc: 'Every fight starts with 1 curse.', m: { hexEach: 1 } },
+  { desc: 'Another Danger +2 in every battle.', m: { danger: 2 } },
+  { desc: 'Elites and generals have 35% more health.', m: { bigHp: .35 } },
   { desc: 'Enemies are 10% faster.', m: { monSlow: -.1 } },
-  { desc: 'Elites and bosses have 60% more health.', m: { bigHp: .6 } },
-  { desc: 'Enemies hit 45% harder.', m: { monDmg: .45 } },
   { desc: 'Every normal fight has a twist.', m: { allTwist: 1 } },
   { desc: 'One fewer reward to choose from.', m: { choices: -1 } },
-  { desc: 'Enemies have another 150% more health.', m: { monHp: 1.5 } },
+  { desc: 'Another Danger +3 in every battle.', m: { danger: 3 } },
 ];
 
 const MONS = {
@@ -243,16 +243,16 @@ const STAGES = [
   { id: 'throne', rank: 'VI',  year: 234, name: 'Wuzhang Plains',      short: 'Wuzhang', boss: 'king',    mid: ['simayi', 'zhaoyun'],     pow: 3.3,  rule: 'Reinforcements step out of a marked lane.', like: ['knight','ogre','beetle'], pal: ['#12101f','#33294f','#c9b6ff','#7a5ae0','#d0c0ff'] },
 ];
 // A campaign is a journey of acts. Each act is `rows` steps on a branching map and then an enemy general.
-// `grow`: how much faster than on Easy enemies get tougher with every step.
+// `danger`: how many points of Danger the mode adds to every battle.
 const DIFFS = [
-  { id: 'easy',   name: 'Easy',      acts: 3, rows: 7, hp: 1,   grow: 1,    dmg: 1,    pay: 1 },
-  { id: 'normal', name: 'Hard',      acts: 3, rows: 9, hp: 1.6, grow: 1.02, dmg: 1.28, pay: 1.6 },
-  { id: 'hard',   name: 'Nightmare', acts: 3, rows: 10, hp: 2.6, grow: 1.075, dmg: 1.62, pay: 2.4 },
+  { id: 'easy',   name: 'Normal',    acts: 3, rows: 7, danger: 0, pay: 1 },
+  { id: 'normal', name: 'Hard',      acts: 3, rows: 9, danger: 5, pay: 1.6 },
+  { id: 'hard',   name: 'Nightmare', acts: 3, rows: 10, danger: 10, pay: 2.4 },
 ];
 // What can wait at a step on the road. w: how often it turns up.
 const NODES = {
-  fight: { name: 'Battle',   desc: 'Win it for coins and a reward.', icon: 'fight', w: 62 },
-  elite: { name: 'Elite',    desc: 'A tougher battle. Win a better relic and raise a ghost soldier.', icon: 'skull', w: 15 },
+  fight: { name: 'Battle',   desc: 'Win it for coins and a reward. The red number is its Danger.', icon: 'fight', w: 62 },
+  elite: { name: 'Elite',    desc: 'A tougher battle: Danger +2. Win a better relic, a scroll and a ghost soldier.', icon: 'skull', w: 15 },
   event: { name: 'Encounter',desc: 'Something happens. Could be good.', icon: 'help', w: 22 },
   camp:  { name: 'Camp',     desc: 'Repair the wall, train a hero, or teach a hero a power.', icon: 'camp', w: 9 },
   shop:  { name: 'Merchant', desc: 'Spend coins on relics, heroes and repairs.', icon: 'coin', w: 9 },

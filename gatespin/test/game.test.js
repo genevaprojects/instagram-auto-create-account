@@ -32,10 +32,10 @@ test('a nudge moves one reel and only pays lines through it', () => {
 test('the free summon charges on empty spins and gives the chosen hero', () => {
   const r = run(); assert.ok(C.giftReady(r)); const a = C.takeGift(r, 'cleric'); assert.equal(a.u.f, 'xiaoqiao'); assert.equal(C.takeGift(r, 'cleric'), null);
 });
-test('two merges earn a star, then four more, and nothing else is needed', () => {
+test('doubles alone bring a hero to 3 stars, and lucky merges only make it quicker', () => {
   const r = run(); r.unl = -99; put(r, 'board', 0, 'guard'); let n = 0;
-  while (FORMS[r.board[0].f].star < 3 && n < 9) { put(r, 'bench', 0, 'guard'); const q = C.feed(r, { z: 'bench', i: 0 }, { z: 'board', i: 0 }); assert.ok(q); n++; assert.equal(r.bench[0], null); }
-  assert.equal(r.board[0].f, 'zhoutai3'); assert.ok(n <= 6); assert.ok(r.board[0].pw.length >= 1);
+  while (FORMS[r.board[0].f].star < 3 && n < 12) { put(r, 'bench', 0, 'guard'); const q = C.feed(r, { z: 'bench', i: 0 }, { z: 'board', i: 0 }); assert.ok(q); n++; assert.equal(r.bench[0], null); }
+  assert.equal(r.board[0].f, 'zhoutai3'); assert.ok(n <= 1 + C.THIRD.R); assert.ok(r.board[0].pw.length >= 1);
 });
 test('only heroes of one class merge, a guest of that class counts too', () => {
   for (const a of FAMS) for (const b of FAMS) { const r = run(), x = put(r, 'board', 0, a), y = put(r, 'board', 1, b); assert.equal(C.canMerge(x, y), a === b); assert.equal(!!C.feed(r, { z: 'board', i: 1 }, { z: 'board', i: 0 }), a === b); assert.equal(!!r.board[1], a !== b); }
@@ -110,7 +110,7 @@ test('only a place that is joined to this one can be walked to, and every kind o
   assert.deepEqual(Object.keys(seen).sort(), Object.keys(NODES).sort());
 });
 test('the camp repairs, trains or teaches, once', () => {
-  const at = () => { const r = run(); r.phase = 'reward'; r.camp = { pts: 6 }; put(r, 'board', 0, 'guard'); return r; }, p = { z: 'board', i: 0 }; let r = at(); r.hp = 5; assert.equal(C.rest(r, 'fix').hp, Math.ceil(C.lim.wall(r) * .4)); assert.equal(r.phase, 'road'); assert.equal(C.rest(r, 'fix'), null);
+  const at = () => { const r = run(); r.phase = 'reward'; r.camp = { pts: 9 }; put(r, 'board', 0, 'guard'); return r; }, p = { z: 'board', i: 0 }; let r = at(); r.hp = 5; assert.equal(C.rest(r, 'fix').hp, Math.ceil(C.lim.wall(r) * .4)); assert.equal(r.phase, 'road'); assert.equal(C.rest(r, 'fix'), null);
   r = at(); C.rest(r, 'train', p); assert.equal(FORMS[r.board[0].f].star, 3); r = at(); assert.ok(C.rest(r, 'teach', p).k); assert.equal(r.board[0].pw.length, 1); r = at(); assert.equal(C.rest(r, 'train', { z: 'board', i: 5 }), null); assert.ok(r.camp);
 });
 test('the merchant takes the price once and never more than you have', () => {

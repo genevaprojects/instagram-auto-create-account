@@ -21,10 +21,10 @@ The tiles are the faces of your team. Match three to call that hero. Hold the ti
 Guan Yu finishes the weak. Lu Bu is an army of one. Zhuge Liang freezes half the field. Each of the 24 heroes has a job, a painted card, five strength bars, three stars of skills and an ultimate with its own scene. Try any of them in a fight before you choose. The colour of the stars shows how rare they are, from R to UR.
 
 **Fuse two heroes into someone new**
-Two of the same hero make the next star. Bring two different heroes to 3 stars and fuse them. There is a mythic hero for every pair of classes, 15 in all, and they keep the levels and powers of both. Fuse the same one again and it grows stronger for good.
+Two of the same hero make 2 stars. The third star has to be earned, and the rarer the hero, the longer it takes. Then fuse two different heroes with 3 stars. There is a mythic hero for every pair of classes, 15 in all, and they keep the levels and powers of both. Fuse the same one again and it grows stronger for good.
 
 **Pick your road**
-Every campaign is a new map with three acts. Battle, elite, merchant, camp, treasure or a strange encounter: you see where each road leads, and you decide. Nothing hurries you: at every stop you can spin, merge and fuse for as long as you like. A famous general waits at the end of each act. Beat them, take a treasure that changes how you play, and some of them will join you.
+Every campaign is a new map with three acts. Battle, elite, merchant, camp, treasure or a strange encounter: you see where each road leads and how dangerous each fight is, and you decide. Danger climbs by the same step every time, so when you fall you know how far you have to grow. Getting further than before always pays. Nothing hurries you: at every stop you can spin, merge and fuse for as long as you like. A famous general waits at the end of each act. Beat them, take a treasure that changes how you play, and some of them will join you.
 
 **Fights like the old arcade halls**
 An army pours down on your wall, your heroes leap in to meet it, and everything that falls goes flying. Keep the hits coming to charge your War Cry, and smash jars for hot buns and coins. Spin, merge and even fuse in the middle of the fight.

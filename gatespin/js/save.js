@@ -2,7 +2,7 @@
 (() => {
 const MM = globalThis.MM, { STAGES, DIFFS, UPS, ACH, FORMS, GENS, RAR, PITY, PLUS, STARTERS, FAMS, MONS, RELICS, SKILLS, DAILY, RANK_AT } = MM;
 const KEY = 'gatespin';
-const fresh = () => ({ v: 1, t: 0, ups: {}, ach: {}, old: 0, mons: {}, relics: {}, clears: {}, best: {}, end: {}, depth: 0, daily: {}, dq: null, rk: 0, pals: {}, talks: {}, scenes: {},
+const fresh = () => ({ v: 1, t: 0, ups: {}, ach: {}, old: 0, mons: {}, relics: {}, clears: {}, best: {}, far: {}, end: {}, depth: 0, daily: {}, dq: null, rk: 0, pals: {}, talks: {}, scenes: {},
   // Heroes: how many copies were found, the team, scrolls, and what the next pulls are owed.
   gen: Object.fromEntries(STARTERS.map(g => [g, 1])), team: [...STARTERS], scr: 0, pulls: 0, due: { SSR: 0, UR: 0 }, wish: null, sure: false, first: null, lead: null, gift: 0, news: {},
   // The road: marches won, when the chest was last emptied, today's quick marches, silver, one training level per class, and how often each mythic hero was made.
@@ -18,7 +18,7 @@ function clean(o) {
   for (const u of UPS) { const n = num(o.ups?.[u.id], u.max); if (n) s.ups[u.id] = n; }
   for (const a of ACH) if (o.ach?.[a.id]) s.ach[a.id] = 1;
   for (const [k, map] of [['mons', MONS], ['relics', RELICS]]) for (const id in o[k] || {}) if (okId(map, id)) s[k][id] = 1;
-  STAGES.forEach((_, i) => { DIFFS.forEach((_, d) => { if (o.clears?.[i + '-' + d]) s.clears[i + '-' + d] = 1; const b = num(o.best?.[i + '-' + d]); if (b) s.best[i + '-' + d] = b; }); const e = num(o.end?.[i], 9999); if (e) s.end[i] = e; });
+  STAGES.forEach((_, i) => { DIFFS.forEach((_, d) => { if (o.clears?.[i + '-' + d]) s.clears[i + '-' + d] = 1; const b = num(o.best?.[i + '-' + d]); if (b) s.best[i + '-' + d] = b; const f = num(o.far?.[i + '-' + d], 99); if (f) s.far[i + '-' + d] = f; }); const e = num(o.end?.[i], 9999); if (e) s.end[i] = e; });
   // Awards that no longer exist still count towards your rank.
   s.old = num(o.old, 9); if (!o.gen) { s.old = ['fuse1', 'fuse5', 'fuse15', 'legend3', 'allloads'].filter(k => o.ach?.[k]).length; for (const k of ['fuse1', 'fuse5', 'fuse15']) delete s.ach[k]; }
   for (const g of MM.HEROES) { const n = num(o.gen?.[g], PLUS + 1); if (n) s.gen[g] = n; if (o.news?.[g] && s.gen[g]) s.news[g] = 1; }
