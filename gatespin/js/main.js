@@ -13,16 +13,15 @@ const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 // ---------- machine ----------
 const mach = $('#machine');
 mach.innerHTML = `<div class="reels">${[0, 1, 2].map(k => `<div class="col"><button class="peek" data-n="${k}"></button>${[0, 1, 2].map(r => `<button class="cell" data-h="${r * 3 + k}"></button>`).join('')}</div>`).join('')}<svg class="lines" aria-hidden="true"></svg></div>
-  <div class="ctl"><button class="gift" id="gift"></button><p class="note" id="note"></p><button class="btn go spin" id="spin"></button><div id="bottom"></div></div>`;
+  <div class="ctl"><button class="gift" id="gift"></button><p class="note" id="note"></p><button class="btn go spin" id="spin"></button><button class="btn allin" id="allin" data-b="allin" hidden></button><div id="bottom"></div></div>`;
 const cols = [...mach.querySelectorAll('.col')], peeks = [...mach.querySelectorAll('.peek')], cells = Array.from({ length: 9 }, (_, i) => mach.querySelector(`[data-h="${i}"]`)), lines = mach.querySelector('.lines');
 const tile = s => `<canvas class="spr" data-k="sym" data-i="${U.sym(s)}" width="136" height="136" aria-hidden="true"></canvas>`;
 function put(e, s, extra = '') { const k = U.sym(s) + extra; if (e.dataset.s === k) return; e.dataset.s = k; e.innerHTML = tile(s) + extra; A.paint(e); }
 
 const badge = k => k ? `<span class="mk" style="background:${MARKS[k].col}">${A.icon(MARKS[k].icon, 13)}</span>` : '';
 function drawMachine(grid = run.grid, mk = run.mk) {
-  const lh = C.lim.holds(run), busy = !!spinning;
-  // Hint at the one pair most worth holding: two of a kind that share a line whose third tile can still change.
-  let near = []; if (run.spins && !busy && lh > 1 && !run.held.length) { let top = 0; for (const l of C.lines(run)) for (const [a, b] of [[0, 1], [1, 2], [0, 2]]) { const p = [l[a], l[b]], [x, y] = p.map(i => grid[i]); if (p.some(i => run.used.includes(i) || grid[i] === 'curse') || x !== y && x !== 'wild' && y !== 'wild') continue; const sc = 2 + (x === 'wild') * .5 + (y === 'wild') * .5 + (p.includes(4) ? .2 : 0) - (x === 'coin' || y === 'coin' ? .3 : 0) + (run.deck[x === 'wild' ? y : x] || 0) * .06; if (sc > top) { top = sc; near = p; } } }
+  const busy = !!spinning;
+  const near = busy ? [] : C.hint(run);
   cells.forEach((e, i) => { put(e, grid[i], badge(mk[i])); const h = run.held.includes(i), ck = run.used.includes(i); e.className = 'cell' + (h ? ' held' : '') + (ck && !busy ? ' used' : '') + (near.includes(i) ? ' pair' : ''); e.setAttribute('aria-pressed', h); e.setAttribute('aria-label', `Row ${Math.floor(i / 3) + 1}, reel ${i % 3 + 1}: ${mk[i] ? MARKS[mk[i]].name + ' ' : ''}${U.nm(grid[i])}${h ? ', held' : ck ? ', already used' : ''}`); });
   const can = C.canNudge(run);
   peeks.forEach((e, k) => { put(e, run.peek[k], badge(run.pmk[k]) + (can ? A.icon('down', 17) : '')); e.className = 'peek' + (can ? ' can' : ''); e.disabled = !can; e.setAttribute('aria-label', `Nudge reel ${k + 1} down. Next tile: ${U.nm(run.peek[k])}`); });
@@ -34,6 +33,7 @@ function drawControls() {
   const h = `${rn ? 'Rush' : 'Spin'}<small>${red ? A.icon('heart', 15) + 2 : cost ? A.icon('coin', 16) + cost : rn > 1 ? `Free x${rn}` : 'Free'}</small>${B ? `<span class="rushbar"><i style="width:${rn >= 3 ? 100 : run.rush / need2 * 100}%"></i></span>` : ''}${run.hot > 1 ? `<span class="hot">${A.icon('flame', 15)}${run.hot}</span>` : ''}`; sp.classList.toggle('free', !cost && (run.hot > 0 || rn > 0 || run.gratis)); sp.classList.toggle('rush', rn > 0); if (sp.dataset.h !== h) { sp.innerHTML = h; sp.dataset.h = h; } sp.setAttribute('aria-label', (rn ? 'Rush spin, free' : red ? 'Spin for 2 wall health' : cost ? `Spin for ${cost} coins` : 'Spin for free') + (run.hot > 1 ? `. ${run.hot} wins in a row` : ''));
   const lh = C.lim.holds(run);
   if (performance.now() > quipT) $('#note').textContent = road && !run.spins ? (broke ? 'Out of coins. Onward to earn more.' : 'Take your time. Spin, merge, fuse.') : run.trial && !B ? 'Here they come.' : rn ? 'Free spin! A line calls that ultimate.' : B && need2 - run.rush <= 3 && !run.rushN ? `${plural(Math.max(1, Math.ceil(need2 - run.rush)), 'kill')} to a free Rush spin.` : broke ? (B ? `${plural(Math.max(1, Math.ceil(need2 - run.rush)), 'kill')} to a free Rush spin.` : road ? 'Out of coins. Onward to earn more.' : 'Out of coins. Time to fight.') : !run.spins ? (B ? 'A line calls that ultimate.' : 'Match 3 in a line.') : lh ? `Hold ${run.held.length}/${lh}. ${plural(run.nudges, 'nudge')} left.` : `${plural(run.nudges, 'nudge')} left.`;
+  const al = $('#allin'), left = allin ? 0 : canAll() ? C.spinsLeft(run) : 0; al.hidden = !allin && !left; mach.classList.toggle('has-all', !al.hidden); { const t = allin ? 'Stop' : `All in <small>${left} spins</small>`; if (al.dataset.h !== t) { al.dataset.h = t; al.innerHTML = t; al.setAttribute('aria-label', allin ? 'Stop spinning' : `All in: spin ${left} times and merge on the way`); } }
   const bot = $('#bottom'), key = B ? 'b' + S().set.speed + userPause : road ? 'r' : 'p';
   if (bot.dataset.k !== key) { bot.dataset.k = key; bot.innerHTML = B ? `<div class="fightbar"><button class="btn sm" data-b="speed" aria-label="Battle speed ${S().set.speed} times">${S().set.speed}x</button><button class="btn sm" data-b="hold" aria-label="${userPause ? 'Resume' : 'Pause'} the fight">${A.icon(userPause ? 'play' : 'pause', 20)}</button></div>` : `<button class="btn ${road ? 'go' : 'teal'} start" data-b="${road ? 'road' : 'fight'}">${road ? A.icon('map', 20) + 'Onward' : 'Fight'}</button>`; }
 }
@@ -49,8 +49,9 @@ function drawHud() {
   { const e = $('#h-w'), x = run.tryOut ? 'Try out' : run.march ? 'March ' + run.march : `Act ${run.act + 1}<small>${Math.max(1, (run.node?.r ?? 0) + 1)}/${n}</small>${A.icon('map', 17)}`; if (e.dataset.h !== x) { e.dataset.h = x; e.innerHTML = x; e.setAttribute('aria-label', run.trial ? x : `Act ${run.act + 1}, step ${(run.node?.r ?? 0) + 1} of ${n}. Open the map`); e.disabled = !!run.trial; } }
   for (const [id, v, lab] of [['#h-hp', run.hp, 'Wall health'], ['#h-c', run.coins, 'What coins, silver and scrolls are for. Coins']]) { const e = $(id), s = e.lastElementChild; e.setAttribute('aria-label', lab + ' ' + v); if (s.textContent !== String(v)) { if (s.textContent) { e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); } s.textContent = v; } }
 }
-// The next pair worth merging: a hero below 3 stars, and the strongest one of the same class. The weaker one is always the one used up.
-const feedables = () => { const out = []; for (const z of ['bench', 'board']) run[z].forEach((u, i) => { if (!u || FORMS[u.f].star > 2) return; const at = (v, y) => FORMS[v.f].star * 100 + v.lv * 10 + v.xp + (y === 'board') * .5, mine = at(u, z); let best = null, bp = -1; for (const y of ['board', 'bench']) run[y].forEach((v, j) => { if (!v || v === u || !C.canMerge(v, u)) return; const p = at(v, y); if (p < mine || p === mine && j > i) return; if (p > bp) { bp = p; best = { z: y, i: j }; } }); if (best) out.push([{ z, i }, best]); }); return out; };
+const feedables = () => C.doubles(run, !!B);
+// Asking whether the team could be better takes a moment, so the answer is kept until something changes.
+function untidy() { const k = [run.phase, C.lim.hands(run), run.spot, run.relics.length, ...run.board, ...run.bench].map(u => u?.id ? [u.id, u.f, u.lv, u.xp, u.pw.length].join(':') : u).join('|'); if (untidy.k !== k) { untidy.k = k; untidy.v = C.untidy(run); } return untidy.v; }
 function drawOver() {
   const e = $('#over'), o = run.order, f = C.kings(run), sworn = C.oaths(run); let h = '';
   drawMe(); drawPal();
@@ -60,7 +61,8 @@ function drawOver() {
   if (o && !B && !run.trial) h += `<span class="chip ${o.done ? 'done' : ''}">${o.done ? A.icon('tick', 15) + 'Quest done' : `${o.text}${o.n > 1 ? ` <b>${Math.min(o.have, o.n)}/${o.n}</b>` : ''} <span class="row" style="gap:3px;color:var(--go)">${A.icon('coin', 14)}${o.hard ? 60 : 35}</span>`}</span>`;
   const fl = Object.keys(f).filter(k => f[k].tier); if (!B && (fl.length || sworn.length)) h += `<button class="chip" data-b="kings" aria-label="Kingdom bonuses">${fl.map(k => `<span class="row" style="gap:5px"><i class="kg" style="background:${KINGS[k].col}">${KINGS[k].zh}</i>${KINGS[k].name} ${f[k].n}</span>`).join('')}${sworn.length ? `<span class="row" style="gap:4px;color:var(--go2)">${A.icon('merge', 15)}${sworn.length === 1 ? sworn[0].name : sworn.length + ' oaths'}</span>` : ''}</button>`;
   const fz = C.fusePairs(run).length; if (fz) h += `<button class="chip fusec" data-b="fuse" aria-label="Fuse two heroes">${A.icon('flame', 16)}${B ? 'Fuse' : 'Fuse heroes'}</button>`;
-  if (feedables().length) h += `<button class="chip on" data-b="feedall" aria-label="Merge all doubles">${A.icon('merge', 16)}${B ? 'Merge' : 'Merge all'}</button>`;
+  if (!allin && !autoOn() && !run.trial && untidy()) h += B ? `<button class="chip on" data-b="feedall" aria-label="Merge all doubles from the bench">${A.icon('merge', 16)}Merge</button>` : `<button class="chip on" data-b="feedall" aria-label="Optimise: merge all doubles and field your best team">${A.icon('merge', 16)}Optimise</button>`;
+  if (!run.tryOut && S().stats.spins >= 6) h += `<button class="chip autoc" data-b="auto" role="switch" aria-checked="${!!S().set.auto}" aria-label="Auto: merge, place and fight for me">Auto<i></i></button>`;
   e.className = B ? 'on' : ''; if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; A.paint(e); }
 }
 // Your portrait: level, experience and the War Cry charge.
@@ -95,28 +97,31 @@ function drawCard() {
 // ---------- big pictures ----------
 // The strongest moments fill the screen for about a second, and the fight waits for them. Tapping skips one.
 let cutEnd = 0, cutLast = -9999, stripFree = 0, held = [];
-const cutEl = $('#cut');
+// In one battle each hero gets the full scene once, and a short one after that.
+const cutEl = $('#cut'), cutSeen = new Set();
 function bigCut(o) {
-  const full = o.full, ms = (full ? 1250 : 820) * [1, 1, .75, .6][S().set.speed], a = o.gen && A.FACE[o.gen];
+  const full = o.full, ms = (o.ur ? 1850 : full ? 1250 : 820) * [1, 1, .75, .6][S().set.speed], a = o.gen && A.FACE[o.gen];
   cutEl.className = ''; void cutEl.offsetWidth; cutEl.style.setProperty('--d', ms + 'ms'); cutEl.style.setProperty('--k', o.col);
   cutEl.innerHTML = `<div class="veil"></div><div class="band"><div class="pic" style="background-image:url(${A.src(o.gen ? 'card-' + o.gen : o.pic)});${a ? `--fx:${Math.round(a[0] * 100)}%;--fy:${Math.round(a[1] * 100)}%` : ''}"></div><div class="streak"></div></div>${o.zh ? `<div class="zh">${o.zh}</div>` : ''}<div class="nm"><small>${o.small || ''}</small><b>${o.name}</b></div><div class="flash"></div>`;
-  cutEl.className = 'on ' + (full ? 'full' : 'half') + (o.cls ? ' ' + o.cls : ''); cutEnd = performance.now() + ms * .8; clearTimeout(bigCut.h); bigCut.h = setTimeout(() => { cutEl.className = ''; cutEl.innerHTML = ''; }, ms);
+  // UR and mythic heroes: their eyes cut across the dark first, then the whole picture breaks through.
+  if (o.ur) cutEl.insertAdjacentHTML('beforeend', `<div class="eyes">${[0, 1, 2].map(i => `<i style="background-image:url(${A.src('card-' + o.gen)});background-position:50% ${Math.max(0, Math.round((a ? a[1] : .2) * 100) - 12 + i * 5)}%"></i>`).join('')}</div><div class="sparks">${Array.from({ length: 18 }, (_, i) => `<i style="left:${(i * 37) % 100}%;--r:${(i * 13) % 9 / 10}"></i>`).join('')}</div>`);
+  cutEl.className = 'on ' + (full ? 'full' : 'half') + (o.ur ? ' ur' : '') + (o.cls ? ' ' + o.cls : ''); cutEnd = performance.now() + ms * .8; clearTimeout(bigCut.h); bigCut.h = setTimeout(() => { cutEl.className = ''; cutEl.innerHTML = ''; }, ms);
 }
 const skipCut = () => { if (performance.now() < cutEnd) { cutEnd = 0; clearTimeout(bigCut.h); cutEl.className = ''; cutEl.innerHTML = ''; } };
 addEventListener('pointerdown', skipCut, true);
 function ultCut(f) {
-  const G = GENS[f.g], t = performance.now(), top = G.rar === 'UR' || G.rar === 'SSR', gap = f.by === 'tap' ? 2500 : 6500;
-  if (S().set.cuts && !calm() && t > cutLast + gap && !U.isOpen()) { cutLast = t; bigCut({ gen: f.g, zh: G.zh, small: G.name, name: G.ult.name, col: RAR[G.rar].col, full: top }); au.play(top ? 'fuse' : 'great'); return true; }
+  const G = GENS[f.g], t = performance.now(), ur = G.rar === 'UR' || G.rar === 'M', top = (ur || G.rar === 'SSR') && !cutSeen.has(f.g), gap = f.by === 'tap' ? 2500 : ur && top ? 4500 : 6500;
+  if (S().set.cuts && !calm() && t > cutLast + gap && !U.isOpen()) { cutLast = t; bigCut({ gen: f.g, zh: G.zh, small: G.name, name: G.ult.name, col: RAR[G.rar].col, full: top, ur: ur && top }); au.play(ur && top ? 'legend' : top ? 'fuse' : 'great'); cutSeen.add(f.g); return true; }
   if (t > stripFree) { stripFree = t + 900; D.strip(f.g, G.ult.name, G.name); } else { D.text(f.x, f.y - 90, G.ult.name, RAR[G.rar].col, 17, 1.1); } return false;
 }
 // Sends effects to the screen. What belongs to a big picture waits until it has gone by.
 function send(list) { for (const f of list) { if (held.length || performance.now() < cutEnd) { held.push(f); continue; } if (f.t === 'cut' && ultCut(f)) { held.push({ ...f, shown: 1 }); continue; } fx1(f); } }
 // A blow that matters stops the world for a blink, the way the old arcade games did.
 let stop = 0, stopFree = 0; const freeze = (s, gap = 0) => { if (calm() || clock < stopFree) return; stop = Math.max(stop, s); stopFree = clock + gap; };
-function fx1(f) { D.fx(f); if (f.t === 'die') { if (f.r > 30) { slow = .8; freeze(.16); D.slam('K.O.', 104, 1.5); } else if (f.r > 20) freeze(.07, .3); } if (f.t === 'num' && f.crit) freeze(.035, .5); if (f.t === 'ult' || f.t === 'cut') freeze(.08, .2); if (f.t === 'cut') { slow = Math.max(slow, .16); if (tip?.id === 'glow') hideTip(['glow']); } }
+function fx1(f) { D.fx(f); if (f.t === 'cut' && f.sum > 0 && RAR[GENS[f.g].rar].k > 1.2) D.total(f.sum, GENS[f.g].name, RAR[GENS[f.g].rar].col); if (f.t === 'die') { if (f.r > 30) { slow = .8; freeze(.16); D.slam('K.O.', 104, 1.5); } else if (f.r > 20) freeze(.07, .3); } if (f.t === 'num' && f.crit) freeze(.035, .5); if (f.t === 'ult' || f.t === 'cut') freeze(.08, .2); if (f.t === 'cut') { slow = Math.max(slow, .16); if (tip?.id === 'glow') hideTip(['glow']); } }
 function flush() { const l = held; held = []; if (l[0]?.shown) fx1(l.shift()); send(l); }
 
-function refresh() { if (view !== 'game' || !run) return; if (!spinning) { drawMachine(); } drawControls(); drawHud(); drawCard(); drawOver(); tips(); }
+function refresh() { if (view !== 'game' || !run) return; autoSoon(); if (!spinning) { drawMachine(); } drawControls(); drawHud(); drawCard(); drawOver(); tips(); }
 
 // ---------- events from the rules ----------
 function grant(id) { const s = S(); if (s.ach[id]) return; const a = ACH.find(x => x.id === id); s.ach[id] = 1; s.silver += a.s; news.push(['cup', a.name, `${a.desc}. +${a.s} silver.`]); au.play('ach'); U.toast(`<b>${a.name}</b>${a.desc}. +${a.s} silver`, 'gold', 3200); }
@@ -135,9 +140,9 @@ function drain() {
     if (e.ev === 'order') { s.stats.orders++; au.play('ach'); U.toast(`<b>Quest complete</b>${e.data.text}. +${e.data.hard ? 60 : 35} coins`); if (s.stats.orders >= 20) grant('orders20'); }
     if (e.ev === 'giftfull') au.play('gift');
     if (e.ev === 'rush') { au.play('rush'); $('#spin').classList.remove('ping'); void $('#spin').offsetWidth; $('#spin').classList.add('ping'); }
-    if (e.ev === 'power') { const { id, k } = e.data; D.roll(id, k, () => U.toast(`<b>${POWERS[k].name}</b>${POWERS[k].desc}`, 'gold', 2800)); }
+    if (e.ev === 'power') { const { id, k } = e.data; D.roll(id, k, () => allin || U.toast(`<b>${POWERS[k].name}</b>${POWERS[k].desc}`, 'gold', 2800)); }
     if (e.ev === 'beat' && e.data === 'lubu') grant('lububeat');
-    if (e.ev === 'star3') { const u = [...run.board, ...run.bench].find(x => x?.id === e.data), G = u && GENS[FORMS[u.f].gen]; if (G && S().set.cuts && !calm()) { bigCut({ gen: G.id, zh: G.zh, small: '3 stars', name: G.name, col: RAR[G.rar].col, full: true }); cutLast = performance.now(); } }
+    if (e.ev === 'star3') { const u = [...run.board, ...run.bench].find(x => x?.id === e.data), G = u && GENS[FORMS[u.f].gen]; if (G && S().set.cuts && !calm()) { bigCut({ gen: G.id, zh: G.zh, small: '3 stars', name: G.name, col: RAR[G.rar].col, full: true, ur: D.lux(u.f) }); cutLast = performance.now(); } }
     if (e.ev === 'oath') { const o = OATHS.find(x => x.id === e.data); au.play('fuse'); D.confetti(60); U.toast(`<div class="sworn">${o.who.map(g => A.img('face', g, 54)).join('')}</div><b>${o.name}</b>${o.text}`, 'gold', 3600); A.paint($('#toasts')); }
     if (e.ev === 'duo') { const d = DUOS.find(x => x.id === e.data); au.play('fuse'); D.confetti(50); setTimeout(() => D.banner(d.name, d.desc, 1), 500); U.toast(`<b>Pair complete: ${d.name}</b>${d.desc}`, 'gold', 3600); }
   }
@@ -156,23 +161,23 @@ async function reelTo(k, from, to, ms, extra, skip) {
   skip.push(() => an.finish()); try { await an.finished; } catch { /* removed */ }
   [0, 1, 2].forEach(r => put(cells[r * 3 + k], to[r] ?? from[r])); strip.remove();
 }
-async function doSpin() {
+async function doSpin(fast) {
   if (spinning) { spinning.skip.forEach(f => f()); return; }
   if (U.isOpen() || view !== 'game' || run.phase === 'reward' || run.phase === 'over') return;
   const old = [...run.grid], om = [...run.mk]; const r = C.spin(run); if (!r) { au.play('no'); return; }
-  hideTip(['spin', 'hold', 'nudge', 'rush']); S().stats.spins++; au.play('lever');
-  for (const p of r.placed) if (p.at) D.hide.set(p.u.id, 1);
+  hideTip(['spin', 'hold', 'nudge', 'rush']); S().stats.spins++; if (!fast) au.play('lever');
+  if (!fast) for (const p of r.placed) if (p.at) D.hide.set(p.u.id, 1);
   const g = [...run.grid], me = spinning = { skip: [], done: false }; $('#spin').classList.add('dn'); setTimeout(() => $('#spin').classList.remove('dn'), 110);
   clearLines(); drawMachine(old, om); drawControls(); drawHud(); cells.forEach((e, i) => e.classList.toggle('held', r.held.includes(i)));
   if (!calm()) {
     // The last reel slows down when a line can still land on it.
     const hot = C.lines(run).slice(0, 8).some(l => { const [a, b, c] = l; if (c % 3 !== 2 || a % 3 !== 0 || g[a] === 'curse' || g[b] === 'curse') return false; return g[a] === g[b] || g[a] === 'wild' || g[b] === 'wild'; });
-    const t = B ? [260, 370, hot ? 720 : 480] : [360, 520, hot ? 1120 : 690];
+    const t = fast > 5 ? [70, 105, hot ? 300 : 140] : fast ? [110, 160, hot ? 380 : 210] : B ? [260, 370, hot ? 720 : 480] : [360, 520, hot ? 1120 : 690];
     const ticks = setInterval(() => au.play('tickr'), 60); if (hot) setTimeout(() => { if (spinning === me && !me.done) { cols[2].classList.add('hot'); au.play('hot'); } }, t[1]);
     await Promise.all([0, 1, 2].map(async k => { const pick = i => [0, 1, 2].map(r => i[r * 3 + k]); await reelTo(k, pick(old), pick(g), t[k], Array.from({ length: 4 + k * 3 }, () => SYMS[Math.random() * 7 | 0]), me.skip); au.play('stop', k); }));
     me.done = true; clearInterval(ticks); cols[2].classList.remove('hot');
   } else await wait(90);
-  finishSpin(r, g);
+  finishSpin(r, g, fast); return r;
 }
 async function doNudge(k) {
   if (spinning || U.isOpen() || view !== 'game') return;
@@ -184,17 +189,20 @@ async function doNudge(k) {
 }
 const V0 = () => Math.max(D.V.top + 130, 150);
 const WORDS = ['', '', 'Double summon', 'Triple summon', 'Quad summon', 'Grand summon', 'Grand summon', 'Grand summon', 'Grand summon'];
-function finishSpin(r, g) {
+function finishSpin(r, g, fast) {
   spinning = null; const n = r.lines.length;
   if (view !== 'game') return;
   // In a fight every line also calls the ultimate of its hero.
   const hit = B && !ending ? BT.cast(B, r) : 0; if (B) send(B.fx.splice(0));
+  // An all-in shows the lines and who came, and leaves out everything that would slow it down.
+  if (fast) { if (n) { showLines(r.lines); au.play('win', n); D.jolt(n * 2); r.placed.forEach(p => { pop(p); const G = GENS[FORMS[p.u.f].gen]; if (run.team[G.fam] !== G.id) { D.confetti(60); au.play('fuse'); D.strip(G.id, G.name, 'A guest answers'); } }); if (n > 2) D.confetti(30 * n); } else au.play('dry'); return act(); }
   if (n) {
     showLines(r.lines); au.play('win', n + Math.min(3, Math.max(0, r.hot - 1))); if (r.hot > 1) D.text(200, V0(), r.free ? `${r.hot} in a row! Next spin free` : `${r.hot} in a row`, '#ffb52e', 19, 1.3); quip(r.lines.some(l => l.sym === 'legend') ? 'legend' : n > 2 ? 'big' : r.hot > 3 ? 'hot' : 'win', n > 2 ? 1 : .22); D.jolt(n * 2.2); if (n > 1) D.banner(WORDS[n], hit ? 'Every ultimate hits harder' : n >= 3 ? 'Every hero arrives with 2 stars' : '+' + 6 * (n - 1) + ' coins', n >= 3); if (hit > 1) slow = .4; if (n >= 3) D.confetti(30 * n);
     if (r.marks.length) { const ks = [...new Set(r.marks.map(m => m[1]))]; U.toast(ks.length > 1 ? `<b>${ks.length} marks paid out</b>${ks.map(k => MARKS[k].name).join(', ')}` : `<b>${MARKS[ks[0]].name} tile</b>${MARKS[ks[0]].desc[0].toUpperCase() + MARKS[ks[0]].desc.slice(1)}`, 'gold', 2400); au.play('great'); }
     if (r.coins && r.lines.some(l => l.sym === 'coin')) { au.play('coin'); U.toast(`<b>+${r.coins} coins</b>`); }
     let sold = 0;
-    r.placed.forEach((p, i) => { if (p.sold) { sold += p.sold; return; } const l = r.lines[Math.min(i, n - 1)], from = centre(cells[l.cells[1]]); D.fly(p.u, from, p.at, .22 + i * .14, (x, y) => { D.landed(x, y, FORMS[p.u.f].star); au.play('land'); const G = GENS[FORMS[p.u.f].gen]; if (run.team[G.fam] !== G.id) { D.confetti(60); au.play('fuse'); if (!calm() && S().set.cuts && !B) bigCut({ gen: G.id, zh: G.zh, small: 'A guest answers', name: G.name, col: RAR[G.rar].col, full: true }); else D.strip(G.id, G.name, 'A guest answers'); } }); });
+    r.placed.forEach((p, i) => { if (p.sold) { sold += p.sold; return; } const l = r.lines[Math.min(i, n - 1)], from = centre(cells[l.cells[1]]); D.fly(p.u, from, p.at, .22 + i * .14, (x, y) => { D.landed(x, y, FORMS[p.u.f].star); au.play('land'); const G = GENS[FORMS[p.u.f].gen]; if (run.team[G.fam] !== G.id) { D.confetti(60); au.play('fuse'); if (!calm() && S().set.cuts && !B) bigCut({ gen: G.id, zh: G.zh, small: 'A guest answers', name: G.name, col: RAR[G.rar].col, full: true, ur: D.lux(p.u.f) }); else D.strip(G.id, G.name, 'A guest answers'); if (metIn !== run) { metIn = run; met = new Set(); } met.add(G.id); } proud(p.u.f, p.at); }); });
+    if (r.placed.some(p => p.into)) U.toast('<b>No room, so they stacked</b>That counts half. Merge first, or turn on Auto, and nothing is wasted.');
     if (sold) U.toast(`No room. Sold the extra for ${sold} coins`);
   } else if (r.col == null) { au.play('dry'); quip(run.coins < C.lim.spin(run) ? 'broke' : 'dry', .25); }
   act();
@@ -208,7 +216,7 @@ function showLines(ls) {
 function clearLines() { lines.innerHTML = ''; cells.forEach(e => e.classList.remove('win')); }
 
 // ---------- moving heroes ----------
-function arriveFx(res, from) { if (!res) return; if (res.sold) { U.toast(`No room. Sold it for ${res.sold} coins`); return; } D.fly(res.u, from, res.at, 0, (x, y) => { D.landed(x, y, FORMS[res.u.f].star); au.play('land'); }); }
+function arriveFx(res, from) { if (!res) return; if (res.sold) { U.toast(`No room. Sold it for ${res.sold} coins`); return; } D.fly(res.u, from, res.at, 0, (x, y) => { D.landed(x, y, FORMS[res.u.f].star); au.play('land'); proud(res.u.f, res.at); }); }
 // One rule in a fight: what glows can be tapped.
 function release1(p) {
   const u = B && !ending && !userPause && p?.z === 'board' && run.board[p.i]; if (!u) return false;
@@ -229,6 +237,7 @@ function drop(a, b) {
   if (C.move(run, a, b)) { au.play('land'); act(); } else { au.play('no'); U.toast(`You can field ${C.lim.hands(run)} heroes. Swap one, or merge it.`); refresh(); } return true;
 }
 function doFeed(a, b, quiet) {
+  if (quiet) D.soul(C.at(run, a).f, D.slotXY(a), D.slotXY(b));
   const lv0 = C.at(run, b).lv, r = C.feed(run, a, b); if (!r) return; const [x, y] = D.slotXY(b), u = r.eater, st = FORMS[u.f].star;
   if (r.up) { au.play('up'); D.glow(x, y); } else { au.play('feed'); D.landed(x, y, 1); }
   // Every merge says how it went: plain, great, perfect or a wonder.
@@ -236,11 +245,45 @@ function doFeed(a, b, quiet) {
   const lvUp = !r.up && u.lv > lv0; D.text(x, y - 78, r.up ? `${st} stars!` : lvUp ? `Level ${u.lv}! Stronger by ${13 * (u.lv - lv0)}%` : `${+u.xp.toFixed(1)} of ${C.need(u)}`, r.up || lvUp ? '#ffce4a' : '#a9e8a0', r.up || lvUp ? 20 : 17, 1.2);
   if (!quiet) act(); return r;
 }
-function feedAll() { let n = 0, f; hideTip(['feed']); while ((f = feedables()).length && n++ < 20) if (!doFeed(f[0][0], f[0][1], 1)) break; act(); }
+// One tap merges every double and puts the strongest team on the field, everyone in the right row.
+function optimise(quiet) {
+  hideTip(['feed', 'auto']); ui.sel = null; const was = places(), r = C.tidy(run, (a, b) => doFeed(a, b, 1)); seen = army();
+  if (r.moved && !allin) { au.play('land'); const now = places(); for (const [id, q] of now) { const p = was.get(id); if (p && !same(p.at, q.at)) D.glide(q.u, D.slotXY(p.at), q.at); } } if (!B && !allin && (r.moved || r.merged)) D.sweep();
+  if (!quiet && !r.merged && r.moved) U.toast('Best team on the field'); act(); return r;
+}
+// With Auto on this happens by itself whenever somebody new has arrived. What the player moves by hand stays until then.
+const places = () => new Map(['board', 'bench'].flatMap(z => run[z].map((u, i) => u && [u.id, { u, at: { z, i } }]).filter(Boolean)));
+let seen = ''; const army = () => [...run.board, ...run.bench].map(u => u ? u.id : 0).filter(Boolean).sort((a, b) => a - b).join(), autoOn = () => !!S().set.auto && !run.trial;
+function autoSoon() {
+  if (!autoOn() || view !== 'game' || ending || run.phase === 'over' || seen === army()) return; clearTimeout(autoSoon.h);
+  autoSoon.h = setTimeout(() => { if (!run || view !== 'game' || !autoOn() || ending || run.phase === 'over' || seen === army()) return; if (spinning || allin || ui.drag || U.isOpen() || D.hide.size || tip) return autoSoon(); optimise(1); }, 350);
+}
+// All in: spins until the coins are gone, merging on the way. Any tap on the machine stops it.
+let allin = null;
+const canAll = () => !B && !run.trial && (run.phase === 'road' || run.phase === 'prep') && S().stats.spins >= 6 && C.spinsLeft(run) > 2;
+async function allIn() {
+  if (allin) { allin.stop = true; return; } if (spinning || !canAll() || U.isOpen()) return;
+  const me = allin = { stop: false }, r0 = run; let n = 0, h = 0, m = 0; const three = C.units(run).filter(u => FORMS[u.f].star > 2).length; hideTip(['allin', 'spin', 'hold', 'nudge', 'gift']); ui.sel = null; au.play('great'); S().tips.hold = S().tips.nudge = 1;
+  const on = () => !me.stop && run === r0 && view === 'game' && !B && !U.isOpen() && (run.phase === 'road' || run.phase === 'prep');
+  while (on() && n < 99 && C.spinsLeft(run)) {
+    const g = C.allReady(run); if (g) { h++; pop(g); au.play('gift'); }
+    const r = await doSpin(n + 1); if (!r) break; n++; h += r.placed.length; if (run !== r0 || view !== 'game') break;
+    await wait(calm() ? 60 : r.lines.length ? 200 : 40); if (run !== r0 || view !== 'game' || U.isOpen()) break;
+    m += optimise(1).merged; while (performance.now() < cutEnd) await wait(60);
+  }
+  allin = null; if (run !== r0 || view !== 'game') return; seen = army(); if (n) { au.play('ach'); $('#toasts').replaceChildren(); const up = C.units(run).filter(u => FORMS[u.f].star > 2).length - three; U.toast(`<b>All in: ${plural(n, 'spin')}</b>${h ? `${h === 1 ? '1 hero' : h + ' heroes'} came, ${plural(m, 'merge')}${up > 0 ? `, ${up} new with 3 stars` : ''}.` : 'Nobody came this time.'}`, 'gold', 3200); } refresh();
+}
+const pop = p => { if (!p.at) return; const [x, y] = D.slotXY(p.at); D.landed(x, y, FORMS[p.u.f].star); proud(p.u.f, p.at); };
+// A UR hero never just turns up: the first time on a journey it fills the screen, after that it comes down in a pillar of light.
+let metIn = null, met = new Set();
+function proud(f, at) {
+  if (!D.lux(f)) return; const G = GENS[FORMS[f].gen]; if (metIn !== run) { metIn = run; met = new Set(); } D.enter(f, at);
+  if (!met.has(G.id)) { met.add(G.id); if (S().set.cuts && !calm() && !B) { au.play('legend'); bigCut({ gen: G.id, zh: G.zh, small: `${G.rar === 'UR' ? 'UR' : 'Mythic'} joins the field`, name: G.name, col: RAR[G.rar].col, full: true, ur: 1 }); } }
+}
 
 const crack = id => { if (!BT.smash(B, id)) return; hideTip(['jar']); send(B.fx.splice(0)); drawHud(); refresh(); };
 const cv = $('#cv'); D.attach(cv); let down = null;
-cv.addEventListener('pointerdown', e => { if (U.isOpen() || !run || e.button) return; const [x, y] = D.toField(e.clientX, e.clientY), j = !ending && !userPause && D.jar(B, x, y); if (j) return crack(j.id); const p = D.hit(x, y); down = { p, x: e.clientX, y: e.clientY, id: e.pointerId }; ui.kbd = null; try { cv.setPointerCapture(e.pointerId); } catch { /* fine without */ } });
+cv.addEventListener('pointerdown', e => { if (U.isOpen() || !run || e.button) return; if (allin) { allin.stop = true; return; } const [x, y] = D.toField(e.clientX, e.clientY), j = !ending && !userPause && D.jar(B, x, y); if (j) return crack(j.id); const p = D.hit(x, y); down = { p, x: e.clientX, y: e.clientY, id: e.pointerId }; ui.kbd = null; try { cv.setPointerCapture(e.pointerId); } catch { /* fine without */ } });
 cv.addEventListener('pointermove', e => { if (!down || e.pointerId !== down.id) return; const [x, y] = D.toField(e.clientX, e.clientY); if (!ui.drag && down.p && C.at(run, down.p) && !D.hide.has(C.at(run, down.p).id) && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) { ui.drag = { p: down.p, x, y }; ui.sel = null; drawCard(); drawOver(); } if (ui.drag) { ui.drag.x = x; ui.drag.y = y; ui.over = D.hit(x, y); } });
 const release = (e, ok) => { if (!down || e.pointerId !== down.id) return; const d = ui.drag, p = down.p; down = null; ui.drag = null; const o = ui.over; ui.over = null; if (!ok) return refresh(); if (d) { if (o && !same(o, d.p)) drop(d.p, o); else refresh(); } else tap(p); };
 cv.addEventListener('pointerup', e => release(e, true)); cv.addEventListener('pointercancel', e => release(e, false));
@@ -251,18 +294,34 @@ cv.addEventListener('keydown', e => { const k = ui.kbd || { z: 'board', i: 0 }; 
 
 // ---------- battle ----------
 function fight() {
-  if (B || spinning || run.phase !== 'prep' || U.isOpen()) return;
+  if (allin || B || spinning || run.phase !== 'prep' || U.isOpen()) return;
   if (!C.fielded(run) && run.bench.some(Boolean)) { U.toast('Drag a hero from the bench onto the field first'); au.play('no'); return; }
   if (!C.fielded(run)) { U.toast(C.giftReady(run) ? 'Take your free hero first' : 'You need a hero on the field'); au.play('no'); return; }
   const story = !run.daily && !run.endless, last = C.waveKind(run) === 'boss' && C.lastAct(run) && !run.trial, id = `g${run.stage}_boss`;
   if (story && last && !S().scenes[id]) return U.story(id, () => { refresh(); fight(); });
+  if (autoOn() && seen !== army()) optimise(1);
   hideTip(); ui.sel = null; held = []; save(); acc = 0; userPause = false; ending = false; for (const k in BT.preview(run)) S().mons[k.replace('*', '')] = 1;
-  B = BT.start(run); foe = { hp: B.hpK, dmg: B.dmgK }; const k = C.waveKind(run); au.play('start'); au.mode(k === 'boss' ? 'boss' : 'fight'); D.banner(run.tryOut ? GENS[run.tryOut].name : run.march ? 'March ' + run.march : k === 'boss' ? 'General' : k === 'elite' ? 'Elite battle' : 'Battle ' + (run.fights + 1), run.tryOut ? 'Tap when glowing' : k === 'elite' ? 'A strong one leads them' : k === 'boss' ? MONS[C.bossOf(run)].name + ' is here' : run.twist ? `${TWISTS[run.twist].name}: ${TWISTS[run.twist].desc}` : ''); if (k === 'boss') { quip('boss'); const m = Object.keys(BT.preview(run)).find(x => MONS[x]?.boss); if (m && S().set.cuts && !calm()) { const g = MONS[m].gen; bigCut(g ? { gen: g, zh: MONS[m].zh, small: 'Enemy general', name: MONS[m].name, col: '#ff4d5e', full: true } : { pic: m, zh: MONS[m].zh, small: 'Enemy general', name: MONS[m].name, col: '#ff4d5e', full: true, cls: 'boss' }); cutLast = performance.now(); } } run.stats.maxField = Math.max(run.stats.maxField, C.fielded(run)); refresh();
+  cutSeen.clear(); B = BT.start(run); B.dmg0 = { ...run.stats.dmg }; { const l = run.board.map((u, i) => u && D.lux(u.f) && [u, i, C.power(run, u, i)]).filter(Boolean).sort((a, b) => b[2] - a[2])[0]; if (l) D.enter(l[0].f, { z: 'board', i: l[1] }, .55); } foe = { hp: B.hpK, dmg: B.dmgK }; const k = C.waveKind(run); au.play('start'); au.mode(k === 'boss' ? 'boss' : 'fight'); D.banner(run.tryOut ? GENS[run.tryOut].name : run.march ? 'March ' + run.march : k === 'boss' ? 'General' : k === 'elite' ? 'Elite battle' : 'Battle ' + (run.fights + 1), run.tryOut ? 'Tap when glowing' : k === 'elite' ? 'A strong one leads them' : k === 'boss' ? MONS[C.bossOf(run)].name + ' is here' : run.twist ? `${TWISTS[run.twist].name}: ${TWISTS[run.twist].desc}` : ''); if (k === 'boss') { quip('boss'); const m = Object.keys(BT.preview(run)).find(x => MONS[x]?.boss); if (m && S().set.cuts && !calm()) { const g = MONS[m].gen; bigCut(g ? { gen: g, zh: MONS[m].zh, small: 'Enemy general', name: MONS[m].name, col: '#ff4d5e', full: true } : { pic: m, zh: MONS[m].zh, small: 'Enemy general', name: MONS[m].name, col: '#ff4d5e', full: true, cls: 'boss' }); cutLast = performance.now(); } } run.stats.maxField = Math.max(run.stats.maxField, C.fielded(run)); refresh();
+}
+// Whoever did the most damage takes the credit.
+function mvp(b) {
+  const now = run.stats.dmg, l = Object.keys(now).map(k => [k, now[k] - (b.dmg0[k] || 0)]), all = l.reduce((a, x) => a + x[1], 0), top = l.filter(x => GENS[x[0]]).sort((a, c) => c[1] - a[1])[0], head = b.done.lost ? 'Victory' : 'Flawless';
+  if (!top || !(top[1] > 0)) return D.banner(head, b.done.lost ? '' : 'The wall was not touched'); const G = GENS[top[0]]; D.strip(G.id, head, `${G.name} dealt ${Math.round(top[1] / all * 100)}% of the damage`, 1.5); if (['UR', 'M'].includes(G.rar)) D.confetti(40);
+}
+// Auto also plays the fight: companion, War Cry and the free spins, one at a time so each can be seen. Heroes do theirs in the rules.
+let autoAt = 0;
+function autoFight() {
+  B.auto = !!S().set.auto && !run.tryOut; if (!B.auto || clock < autoAt || spinning || tip || ui.drag || ui.sel) return; const near = B.mons.filter(g => g.hp > 0 && g.y > 10), boss = near.some(g => g.boss);
+  if (run.ult >= 100 && (near.length > 3 || boss)) overdrive(); else if (run.pal && run.pw >= 100 && (near.length > 2 || boss)) partner(); else if (run.rushN && near.length) { run.held = []; for (const i of C.hint(run)) C.toggleHold(run, i); doSpin(); } else return; autoAt = clock + 1.5;
 }
 function endFight() {
-  const b = B; ending = true; flush();
-  if (b.done.win) { au.play('clear'); D.banner(b.done.lost ? 'Victory' : 'Flawless', b.done.lost ? '' : 'The wall was not touched'); if (C.waveKind(run) === 'boss') D.confetti(90); } else au.play('lose');
-  setTimeout(() => { if (B !== b) return; B = null; ending = false; held = []; ui.sel = ui.drag = null; au.mode('calm'); C.endWave(run, b.done); drain(); if (run.phase === 'over') return run.trial ? trialEnd() : finish(); save(); refresh(); const later = () => { if (spinning) return setTimeout(later, 120); if (view === 'game' && (run.phase === 'reward' || run.phase === 'road') && !U.isOpen()) next(); }; later(); }, 1150);
+  // A hero scene that is still on the screen plays out first, so the victory is never hidden behind it.
+  const b = B, left = cutEnd - performance.now(); ending = true; if (left > 0) return setTimeout(() => B === b && wonIt(b), left + 180); wonIt(b);
+}
+function wonIt(b) {
+  flush();
+  if (b.done.win) { au.play('clear'); mvp(b); if (C.waveKind(run) === 'boss') D.confetti(90); } else au.play('lose');
+  setTimeout(() => { if (B !== b) return; B = null; ending = false; held = []; ui.sel = ui.drag = null; au.mode('calm'); C.endWave(run, b.done); drain(); if (run.phase === 'over') return run.trial ? trialEnd() : finish(); save(); refresh(); const later = () => { if (spinning) return setTimeout(later, 120); if (view === 'game' && (run.phase === 'reward' || run.phase === 'road') && !U.isOpen()) next(); }; later(); }, 1450);
 }
 // A march or a tryout is over: no map, no rewards to pick, straight to the result.
 function trialEnd() {
@@ -296,7 +355,7 @@ function loop(ts) {
   if (held.length && ts >= cutEnd) flush();
   if (stop > 0) { stop -= dt; D.calm = calm(); D.frame(run, B, ui, 0, clock); return; }
   if (B && !ending && !U.isOpen() && !userPause && !held.length && ts >= cutEnd && !document.hidden) {
-    const sp = S().set.speed * (slow > 0 ? .22 : 1); if (slow > 0) slow -= dt; acc += dt * sp; const c0 = run.coins, h0 = run.hp;
+    autoFight(); const sp = S().set.speed * (slow > 0 ? .22 : 1); if (slow > 0) slow -= dt; acc += dt * sp; const c0 = run.coins, h0 = run.hp;
     while (acc >= BT.DT && !B.done) { acc -= BT.DT; BT.step(B); if (B.fx.length) { send(B.fx.splice(0)); if (held.length) { acc = 0; break; } } }
     if (run.ev.length) drain(); const mk = run.hunter.lv * 1e6 + run.hunter.xp * 1e3 + Math.round(run.ult); const pk = Math.round(run.pw); if (pk !== loop.p) { const was = loop.p; loop.p = pk; drawPal(); if (pk >= 100 && was < 100) { au.play('hot'); tips(); } } if (mk !== loop.m) { const was = loop.u; loop.m = mk; loop.u = run.ult >= 100; drawMe(); if (loop.u && !was) { au.play('hot'); tips(); } } if (run.coins !== c0 || run.hp !== h0) { drawHud(); drawControls(); } const rk = run.rush + run.rushN * 100; if (rk !== loop.r) { loop.r = rk; if (!spinning) drawControls(); tips(); } if (run.order && run.order.have !== loop.h) { loop.h = run.order.have; drawOver(); } if (B.done) endFight(); else if (!S().tips.glow && B.units.some(u => !u.dead && u.en >= 100)) tips();
   }
@@ -312,7 +371,9 @@ const TIPS = [
   { id: 'spin', when: () => !B && run.spins === 0 && !C.giftReady(run) && C.fielded(run), at: () => $('#spin'), text: 'Now spin. Three equal faces in a row, column or diagonal call that hero.' },
   { id: 'hold', when: () => run.spins > 0 && C.lim.holds(run) && mach.querySelector('.pair') && C.canSpin(run), at: () => mach.querySelector('.pair'), text: 'So close. Tap a tile to hold it, then spin again.' },
   { id: 'nudge', when: () => run.spins > 1 && run.nudges > 0, at: () => peeks[1], text: 'This row shows what comes next. Tap one to pull that reel down a step.' },
-  { id: 'feed', when: () => feedables().length > 0, at: () => { const p = feedables()[0][0]; return [...D.toPage(D.slotXY(p)[0], D.slotXY(p)[1] - 84)]; }, text: 'The same hero twice. Drag one onto the other: two of the same make 2 stars. The third star takes many more, so choose who you grow. Some merges turn out lucky.' },
+  { id: 'feed', when: () => !autoOn() && feedables().length > 0, at: () => { const p = feedables()[0][0]; return [...D.toPage(D.slotXY(p)[0], D.slotXY(p)[1] - 84)]; }, text: 'The same hero twice. Drag one onto the other: two of the same make 2 stars. The third star takes many more, so choose who you grow. Some merges turn out lucky.' },
+  { id: 'allin', when: () => !B && !$('#allin').hidden && C.spinsLeft(run) > 4, at: () => $('#allin'), text: 'Plenty of coins. All in spins until they run out, holds good pairs and merges on the way. Tap again to stop. Spinning by hand gets more out of each coin.' },
+  { id: 'auto', when: () => !B && S().stats.runs > 0 && !S().set.auto && !!$('#over .autoc') && !!$('#over [data-b=feedall]'), at: () => $('#over .autoc'), text: 'Tired of dragging? Optimise merges every double and fields your best team once. Auto keeps doing it for you.' },
   { id: 'fuse', when: () => !B && !!$('#over .chip.fusec'), at: () => $('#over .chip.fusec'), text: 'Two different heroes with 3 stars can fuse into someone new and much stronger. Tap here to see who. The first fusion of a journey is free.' },
   { id: 'rush', when: () => !!B && run.rushN > 0, at: () => $('#spin'), text: 'Your kills earned a free Rush spin. A line in a fight calls that hero\'s ultimate at once, so spin now.' },
   { id: 'twist', when: () => !B && !!run.twist && !!$('#over .twist'), at: () => $('#over .twist'), text: 'This battle has a twist. Tap here to see what changes, then plan for it.' },
@@ -325,7 +386,7 @@ let tip = null;
 function tips() {
   // Step aside while a hero is selected; the tip comes back afterwards.
   if (tip && ui.sel) { tip = null; $('#tip').hidden = true; if (B) { userPause = false; drawControls(); } }
-  if (tip || spinning || U.isOpen() || ui.sel || performance.now() < cutEnd || view !== 'game' || run.phase === 'reward' || run.trial && !B || D.hide.size && !B) { if (!tip && D.hide.size && !U.isOpen()) { clearTimeout(tips.h); tips.h = setTimeout(tips, 700); } return; }
+  if (tip || spinning || allin || U.isOpen() || ui.sel || performance.now() < cutEnd || view !== 'game' || run.phase === 'reward' || run.trial && !B || D.hide.size && !B) { if (!tip && D.hide.size && !U.isOpen()) { clearTimeout(tips.h); tips.h = setTimeout(tips, 700); } return; }
   const t = TIPS.find(t => !S().tips[t.id] && t.when()); if (!t || (B && !['nudge', 'feed', 'glow', 'ult', 'pal', 'rush', 'jar'].includes(t.id))) return; const a = t.at(); if (!a) return;
   tip = t; if (B) userPause = true; const e = $('#tip'); e.innerHTML = `${t.text}<br><button class="btn">Got it</button>`; $('#toasts').replaceChildren(); e.hidden = false; placeTip(a); drawControls();
 }
@@ -377,7 +438,7 @@ const app = MM.app = {
   leave: () => { C.leave(run); save(); U.next(); },
   // Two heroes with 3 stars become one new hero.
   fuse: (a, b) => { const r = C.fuse(run, a, b); if (!r) return au.play('no'); const G = GENS[r.id], s = S(), fresh = !s.myth[r.id], m0 = SV.mastery(s.myth[r.id] || 0); s.myth[r.id] = (s.myth[r.id] || 0) + 1; const m1 = SV.mastery(s.myth[r.id]); hideTip(['fuse']); U.close(); ui.sel = null; au.play('fuse');
-    if (S().set.cuts && !calm()) { bigCut({ gen: r.id, zh: G.zh, small: fresh ? 'New mythic hero' : 'Fusion', name: G.name, col: RAR.M.col, full: true }); cutLast = performance.now(); }
+    if (S().set.cuts && !calm()) { bigCut({ gen: r.id, zh: G.zh, small: fresh ? 'New mythic hero' : 'Fusion', name: G.name, col: RAR.M.col, full: true, ur: 1 }); cutLast = performance.now(); }
     const [x, y] = D.slotXY(r.at || b); D.glow(x, y); D.confetti(120); D.jolt(9); quip('fuse', .7); U.toast(m1 > m0 ? `<b>${G.name}: mastery ${m1}</b>Stronger in every journey from now on` : `<b>${G.name}</b>${G.d[0]}`, 'gold', 3600);
     grant('fuse1'); const n = Object.keys(s.myth).length; if (n >= 5) grant('fuse5'); if (n >= 15) grant('fuse15'); act(); },
   march: () => { const M = MM.march; if (!M.open(M.next())) return U.march(); show(M.setup()); go1(); }, tryOut: id => { show(MM.march.tryOut(id)); go1(); },
@@ -396,13 +457,15 @@ const app = MM.app = {
 // Marches start by themselves.
 const go1 = () => setTimeout(() => view === 'game' && run?.trial && !B && fight(), calm() ? 300 : 900);
 const DO = {
-  fight, road: () => { if (B || run.trial || run.phase === 'reward') return; au.play('tap'); ui.sel = null; U.road(run.phase !== 'road'); }, fuse: () => { au.play('tap'); const s = ui.sel; ui.sel = null; U.fuse(s); }, speed: () => { S().set.speed = S().set.speed % 3 + 1; au.play('tap'); SV.persist(); drawControls(); }, hold: () => { userPause = !userPause; au.play('tap'); drawControls(); }, deck: () => U.deck(), purse: () => U.purse(), pause: () => U.pause(), wave: () => U.wave(), kings: () => U.kings(), pal: () => { if (B && !ending && run.pw >= 100) return partner(); au.play('tap'); U.pal(); }, me: () => { if (B && !ending && run.ult >= 100) return overdrive(); au.play('tap'); U.hunter(); }, feedall: feedAll,
+  fight, road: () => { if (B || run.trial || run.phase === 'reward') return; au.play('tap'); ui.sel = null; U.road(run.phase !== 'road'); }, fuse: () => { au.play('tap'); const s = ui.sel; ui.sel = null; U.fuse(s); }, speed: () => { S().set.speed = S().set.speed % 3 + 1; au.play('tap'); SV.persist(); drawControls(); }, hold: () => { userPause = !userPause; au.play('tap'); drawControls(); }, deck: () => U.deck(), purse: () => U.purse(), pause: () => U.pause(), wave: () => U.wave(), kings: () => U.kings(), pal: () => { if (B && !ending && run.pw >= 100) return partner(); au.play('tap'); U.pal(); }, me: () => { if (B && !ending && run.ult >= 100) return overdrive(); au.play('tap'); U.hunter(); }, feedall: () => optimise(), allin: allIn, auto: () => { S().set.auto = !S().set.auto; seen = ''; hideTip(['auto']); au.play('tap'); SV.persist(); refresh(); if (S().set.auto) U.toast('<b>Auto is on</b>Doubles merge, your best heroes take the field, and glowing powers go off by themselves. Fusing stays your choice.'); },
   mergehelp: () => { au.play('tap'); U.merge(); }, repow: b => { if (C.rerollPower(run, ui.sel, +b.dataset.i)) { au.play('lever'); act(); } else au.play('no'); },
   unsel: () => { ui.sel = null; refresh(); }, sell: () => { const v = C.sell(run, ui.sel); ui.sel = null; au.play('coin'); U.toast(`Sold for ${v} coins`); act(); },
 };
 $('#game').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || U.isOpen()) return; au.boot();
+  if (allin && b.dataset.b !== 'allin') { allin.stop = true; return; }
   if (b.dataset.b) { if (!ending || ['pause', 'deck', 'speed'].includes(b.dataset.b)) { if (ending && b.dataset.b !== 'speed') return; if (['deck', 'pause', 'wave', 'kings', 'purse'].includes(b.dataset.b)) au.play('tap'); DO[b.dataset.b](b); } return; }
+  if (allin) { allin.stop = true; return; }
   if (b.id === 'spin') return doSpin(); if (ending) return;
   if (b.id === 'gift') { if (C.giftReady(run) && !spinning) { hideTip(['gift']); U.gift(); } return; }
   if (b.dataset.n != null) return doNudge(+b.dataset.n);
@@ -410,7 +473,7 @@ $('#game').addEventListener('click', e => {
 });
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || view !== 'game' || U.isOpen() || /TEXTAREA|INPUT/.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (k === 'm') return DO.road();
-  if (k === 's') $('#spin').click(); else if (k === 'f') mach.querySelector('.start')?.click(); else if (k === 'd') overdrive(); else if (k === 'a') partner(); else if (k === 'g') { const j = B && !ending && !userPause && B.jars.find(j => B.t >= j.t); if (j) crack(j.id); } else if (k === 'x') mach.querySelector('[data-b=speed]')?.click(); else if (k === 'p' || k === 'escape') DO.pause(); else if ('qwe'.includes(k)) peeks['qwe'.indexOf(k)].click(); else if (k >= '1' && k <= '9') cells[k - 1].click();
+  if (k === 's') $('#spin').click(); else if (k === 'v') { if (!$('#allin').hidden) $('#allin').click(); } else if (k === 'o') $('#over [data-b=feedall]')?.click(); else if (k === 't') $('#over .autoc')?.click(); else if (k === 'f') mach.querySelector('.start')?.click(); else if (k === 'd') overdrive(); else if (k === 'a') partner(); else if (k === 'g') { const j = B && !ending && !userPause && B.jars.find(j => B.t >= j.t); if (j) crack(j.id); } else if (k === 'x') mach.querySelector('[data-b=speed]')?.click(); else if (k === 'p' || k === 'escape') DO.pause(); else if ('qwe'.includes(k)) peeks['qwe'.indexOf(k)].click(); else if (k >= '1' && k <= '9') cells[k - 1].click();
 });
 addEventListener('pointerdown', () => au.boot(), { passive: true });
 const fit = () => { if (view === 'game') { D.resize(); if (tip) { const a = tip.at(); if (a) placeTip(a); } } else poster(); };

@@ -7,7 +7,7 @@ const fresh = () => ({ v: 1, t: 0, ups: {}, ach: {}, old: 0, mons: {}, relics: {
   gen: Object.fromEntries(STARTERS.map(g => [g, 1])), team: [...STARTERS], scr: 0, pulls: 0, due: { SSR: 0, UR: 0 }, wish: null, sure: false, first: null, lead: null, gift: 0, news: {},
   // The road: marches won, when the chest was last emptied, today's quick marches, silver, one training level per class, and how often each mythic hero was made.
   march: { n: 0, at: 0, day: null, quick: 0 }, silver: 0, lv: Object.fromEntries(FAMS.map(f => [f, 1])), myth: {},
-  stats: { runs: 0, wins: 0, kills: 0, lines: 0, spins: 0, orders: 0 }, set: { sound: true, music: true, calm: false, cuts: true, speed: 1 }, tips: {}, last: { stage: 0, diff: 0, endless: false, pal: 'wren' }, run: null });
+  stats: { runs: 0, wins: 0, kills: 0, lines: 0, spins: 0, orders: 0 }, set: { sound: true, music: true, calm: false, cuts: true, auto: false, speed: 1 }, tips: {}, last: { stage: 0, diff: 0, endless: false, pal: 'wren' }, run: null });
 
 const num = (x, max = 1e9) => Number.isFinite(x) ? Math.max(0, Math.min(max, Math.floor(x))) : 0;
 const okId = (map, id) => Object.prototype.hasOwnProperty.call(map, id);
@@ -36,7 +36,7 @@ function clean(o) {
   for (const k in MM.PALS) { const n = num(o.pals?.[k], 999), t = num(o.talks?.[k], 3); if (n) s.pals[k] = n; if (t) s.talks[k] = t; }
   for (const k in MM.SCENES) if (o.scenes?.[k]) s.scenes[k] = 1;
   for (const k in s.stats) s.stats[k] = num(o.stats?.[k]);
-  for (const k of ['sound', 'music', 'calm', 'cuts']) if (typeof o.set?.[k] === 'boolean') s.set[k] = o.set[k];
+  for (const k of ['sound', 'music', 'calm', 'cuts', 'auto']) if (typeof o.set?.[k] === 'boolean') s.set[k] = o.set[k];
   s.set.speed = [1, 2, 3].includes(o.set?.speed) ? o.set.speed : 1;
   for (const k in o.tips || {}) if (/^[a-z]{1,12}$/.test(k)) s.tips[k] = 1;
   const L = o.last || {}; s.last = { stage: num(L.stage, 5), diff: num(L.diff, 2), endless: !!L.endless, depth: num(L.depth, 10), pal: okId(MM.PALS, L.pal) ? L.pal : 'wren' };
@@ -75,6 +75,13 @@ function pull(rand = Math.random) {
 }
 // Ten at once. The gift after the first run holds a UR hero, if luck has not brought one by the seventh scroll.
 function ten(rand) { if (S.scr < 10) return null; const out = []; for (let i = 0; i < 10; i++) { if (S.gift && i === 6 && !out.some(p => p.rar === 'UR')) S.due.UR = PITY.UR - 1; out.push(pull(rand)); } S.gift = 0; return out; }
+// As many as there are scrolls for, up to 100 in one go.
+function many(n, rand) { n = Math.min(n, S.scr, 100); const out = S.gift && n >= 10 ? ten(rand) : []; while (out.length < n) out.push(pull(rand)); return out; }
+// The same hero more than once lies on one pile. The rarest pile comes last.
+function piles(got) {
+  const m = new Map(), ord = ['R', 'SR', 'SSR', 'UR']; for (const p of got) { const q = m.get(p.id); if (!q) m.set(p.id, { ...p, n: 1, silver: p.silver || 0 }); else { q.n++; q.plus = Math.max(q.plus, p.plus); q.silver += p.silver || 0; q.fresh ||= p.fresh; q.joined ||= p.joined; } }
+  return [...m.values()].sort((a, b) => ord.indexOf(a.rar) - ord.indexOf(b.rar));
+}
 // Adds a hero, raises its rank, or pays silver once it cannot go higher.
 function own(id) {
   const n = S.gen[id] || 0; if (n > PLUS) { const c = RAR[GENS[id].rar].dup; S.silver += c; return { id, silver: c, plus: PLUS }; }
@@ -179,5 +186,5 @@ const known = () => Math.min(MM.NEWR.length, 3 + S.stats.runs);
 // Friendship: how many talks are waiting to be read.
 const talksDue = k => open.pal(k) ? MM.PAL_AT.filter(n => (S.pals[k] || 0) >= n).length - (S.talks[k] || 0) : 0;
 
-MM.save = { mastery, MASTER, might, bestOf, bestTeam, teamMap, plusMap, leader, pull, ten, own, owned, get S() { return S; }, set S(v) { S = v; }, fresh, clean, cleanRun, load, store, persist, connect, takeWaiting, ahead, code, decode, day, dailyFor, questsFor, quest, open, known, talksDue, rank, rankPts };
+MM.save = { mastery, MASTER, might, bestOf, bestTeam, teamMap, plusMap, leader, pull, ten, many, piles, own, owned, get S() { return S; }, set S(v) { S = v; }, fresh, clean, cleanRun, load, store, persist, connect, takeWaiting, ahead, code, decode, day, dailyFor, questsFor, quest, open, known, talksDue, rank, rankPts };
 })();

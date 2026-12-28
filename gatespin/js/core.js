@@ -354,6 +354,9 @@ function arrive(run, f) {
   }
   const b = run.bench.indexOf(null);
   if (b >= 0) { run.bench[b] = u; return { u, at: { z: 'bench', i: b } }; }
+  // No room at all: it stacks onto the strongest hero of its class, for half of what a merge by choice gives, and is only sold when there is none.
+  let to = null, best = -1; for (const z of ['board', 'bench']) run[z].forEach((v, i) => { if (v && canMerge(v, u) && rank(v, z) > best) { best = rank(v, z); to = { z, i }; } });
+  if (to) { run.bench.push(u); const r = feed(run, { z: 'bench', i: run.bench.length - 1 }, to, .5); run.bench.length = BENCH; if (r) return { u, at: to, into: r }; }
   const v = sellValue(u); run.coins += v;
   return { u, sold: v };
 }
@@ -431,10 +434,10 @@ function gain(run, u, pts) {
 }
 // How many points are still missing for the next star or level once `pts` have been added.
 function toNext(u, pts) { let star = FORMS[u.f].star, xp = u.xp + pts, n = need(u); while (xp >= n) { xp -= n; n = need(u, ++star); } return n - xp; }
-function feed(run, a, b) {
+function feed(run, a, b, part = 1) {
   const food = at(run, a), eater = at(run, b);
   if (!food || !eater || food === eater || !canMerge(eater, food)) return null;
-  const luck = rollMerge(run), base = feedValue(eater, food) + M(run, 'mergeUp'), pts = base * (luck === 'great' ? 2 : luck ? 3 : 1);
+  const luck = rollMerge(run), base = (feedValue(eater, food) + M(run, 'mergeUp')) * part, pts = base * (luck === 'great' ? 2 : luck ? 3 : 1);
   run[a.z][a.i] = null;
   for (const k of food.pw) if (eater.pw.length < cap(eater) && !eater.pw.includes(k)) eater.pw.push(k);
   const up = gain(run, eater, pts); if (luck === 'wonder') { givePower(run, eater); emit(run, 'wonder'); }
@@ -499,6 +502,70 @@ function stats(run, u, cell = 4) {
 }
 const power = (run, u, cell) => { const s = stats(run, u, cell), F = FORMS[u.f];
   return Math.round(s.atk * s.spd * (1 + .5 * (s.shots - 1) + s.pierce * .25 + s.chain * .25 + s.splash / 110 + s.burn * .5) * (1 + s.crit * .8) + s.maxHp / 14 + s.atk * s.spd * s.heal * .8 + (F.auraSpd || 0) * 60); };
+
+// ---------- the toad helps ----------
+// Everything a busy player can hand over: merging, placing the team and spending the coins. Fusing stays a choice.
+const rank = (u, z) => FORMS[u.f].star * 100 + u.lv * 10 + u.xp + (z === 'board') * .5;
+// The pairs worth merging: a hero below 3 stars and the strongest one of the same class. The weaker one is always used up.
+// In a fight only heroes on the bench are used up, so nobody leaves the field.
+function doubles(run, bench) {
+  // Someone leaves the field for a merge only when that makes a star at once, or when somebody on the bench can step in.
+  const extra = run.bench.filter(u => u && !(FORMS[u.f].star < 3 && [...run.board, ...run.bench].some(v => v && v !== u && canMerge(v, u)))).length, spare = extra > Math.max(0, lim.hands(run) - fielded(run));
+  const out = []; for (const z of bench ? ['bench'] : ['bench', 'board']) run[z].forEach((u, i) => { if (!u || FORMS[u.f].star > 2 || z === 'board' && !spare && !run.board.some(v => v && v !== u && canMerge(v, u) && outcome(v, u).up === 'star')) return; const mine = rank(u, z); let best = null, bp = -1; for (const y of ['board', 'bench']) run[y].forEach((v, j) => { if (!v || v === u || !canMerge(v, u)) return; const p = rank(v, y); if (p < mine || p === mine && j > i) return; if (p > bp) { bp = p; best = { z: y, i: j }; } }); if (best) out.push([{ z, i }, best]); }); return out;
+}
+const isFront = u => isTank(u.f) || isMelee(u.f);
+// How strong the team on the field is, with its kingdoms and oaths. Everyone should stand in their own row, behind at least one tank.
+function worth(run) {
+  let t = 0, tank = false; run.board.forEach((u, i) => { if (!u) return; if (isTank(u.f)) tank = true; t += power(run, u, i) * (isFront(u) === i < 4 ? 1 : .85); });
+  return t * (tank ? 1 : .85) * (1 + .05 * kings(run).wei.tier);
+}
+// Seats a team: whoever stands in the right row stays there, the others take the best free place, strongest first.
+function seat(run, list, was) {
+  const b = Array(CELLS).fill(null), left = []; for (const u of list) { const i = was.indexOf(u); if (i >= 0 && isFront(u) === i < 4) b[i] = u; else left.push(u); }
+  for (const u of left) { const F = [1, 2, 0, 3], K = [5, 6, 4, 7], c = (isFront(u) ? [...F, ...K] : [...K, ...F]).find(i => !b[i]); b[c] = u; }
+  const s = run.spot; if (s != null && M(run, 'spot')) { const u = list.find(u => isFront(u) === s < 4), i = b.indexOf(u); if (u && i !== s) [b[s], b[i]] = [u, b[s]]; }
+  return b;
+}
+// Puts the best team on the field. Returns whether that changed anything; `dry` only asks.
+function arrange(run, dry) {
+  const was = run.board, bench = run.bench, all = [...was, ...bench].filter(Boolean); if (!all.length) return false;
+  const own = u => power(run, u, isFront(u) ? 1 : 5), by = new Map(all.map(u => [u, own(u)])), S = all.slice().sort((a, b) => by.get(b) - by.get(a)), base = worth(run);
+  const score = l => { run.board = seat(run, l, was); return worth(run); };
+  let n = Math.min(lim.hands(run), S.length), list = S.slice(0, n), top = score(list);
+  for (let go = true, k = 0; go && k < 4; k++) { go = false; for (let i = 0; i < list.length; i++) for (const u of S) { if (list.includes(u)) continue; const l = list.slice(); l[i] = u; l.sort((a, b) => by.get(b) - by.get(a)); const v = score(l); if (v > top * 1.001) { top = v; list = l; go = true; } } }
+  if (M(run, 'solo') && n > 4 && S.length - 4 <= BENCH) { const v = score(S.slice(0, 4)); if (v > top) { top = v; list = S.slice(0, 4); } }
+  if (dry || top <= base * 1.02) { run.board = was; return top > base * 1.02; }
+  run.board = seat(run, list, was); const out = S.filter(u => !list.includes(u)); run.bench = bench.map(u => out.includes(u) ? out.splice(out.indexOf(u), 1)[0] : null); for (const u of out) run.bench[run.bench.indexOf(null)] = u;
+  checkBond(run); return true;
+}
+// In a fight nobody changes places. Heroes from the bench only step into empty ones.
+function fillIn(run) {
+  let n = 0; for (const u of run.bench.filter(Boolean).sort((a, b) => rank(b) - rank(a))) { if (fielded(run) >= lim.hands(run)) break; const F = [1, 2, 0, 3], K = [5, 6, 4, 7], c = (isFront(u) ? [...F, ...K] : [...K, ...F]).find(i => !run.board[i]); if (c == null) break; run.bench[run.bench.indexOf(u)] = null; run.board[c] = u; n++; }
+  if (n) checkBond(run); return n > 0;
+}
+// Merges every double, then sets up the team. `merge` lets the page show each merge.
+function tidy(run, merge = (a, b) => feed(run, a, b)) {
+  const fight = run.phase === 'battle'; let n = 0, moved = false, d;
+  // A change of places can open up another merge, so it goes round until there is nothing left to do.
+  for (let k = 0; k < 6; k++) { const n0 = n; while (n < 40 && (d = doubles(run, fight)).length && merge(d[0][0], d[0][1])) n++; const m = fight ? fillIn(run) : arrange(run); moved ||= m; if (n === n0 && !m) break; }
+  return { merged: n, moved };
+}
+const untidy = run => run.phase === 'battle' ? doubles(run, true).length > 0 : doubles(run).length > 0 || arrange(run, true);
+// The one pair most worth holding: two of a kind that share a line whose third tile can still change.
+function hint(run) {
+  let near = [], top = 0; if (!run.spins || lim.holds(run) < 2 || run.held.length) return near; const g = run.grid;
+  for (const l of lines(run)) for (const [a, b] of [[0, 1], [1, 2], [0, 2]]) { const p = [l[a], l[b]], [x, y] = p.map(i => g[i]); if (p.some(i => run.used.includes(i) || g[i] === 'curse') || x !== y && x !== 'wild' && y !== 'wild') continue; const sc = 2 + (x === 'wild') * .5 + (y === 'wild') * .5 + (p.includes(4) ? .2 : 0) - (x === 'coin' || y === 'coin' ? .3 : 0) + (run.deck[x === 'wild' ? y : x] || 0) * .06; if (sc > top) { top = sc; near = p; } }
+  return near;
+}
+// How many spins the coins in hand still buy at this stop, as each one costs a little more.
+function spinsLeft(run) { const r = Object.create(run); let c = run.coins, n = 0; while (n < 99) { const p = lim.spin(r); if (p > c) break; c -= p; n++; r.spins++; r.gratis = false; } return n; }
+// The free summon picked for you: a tank if there is none, then whoever is closest to the next star.
+function bestGift(run) {
+  const us = units(run); if (!us.some(u => isTank(u.f))) return 'guard';
+  const l = us.filter(u => FORMS[u.f].star < 3).sort((a, b) => need(a) - a.xp - (need(b) - b.xp) || rank(b) - rank(a)); return l.length ? FORMS[l[0].f].fam : giftChoices(run)[0];
+}
+// Before each spin of an all-in: take the free summon if it is ready, and hold the pair a player would hold.
+function allReady(run) { const g = giftReady(run) ? takeGift(run, bestGift(run)) : null; run.held = []; for (const i of hint(run)) toggleHold(run, i); return g; }
 
 // ---------- you ----------
 function palCharge(run, n) { if (run.pal) run.pw = Math.min(100, run.pw + n * (1 + .1 * run.plv) * (run.pal === 'aurel' ? .5 : 1)); }
@@ -747,7 +814,7 @@ function finish(run) {
 }
 
 
-MM.core = { cap, acts, rows, lvl, lastAct, bossOf, nextCols, walk, rest, buy, leave, drawMap, canFuse, fuseCost, fuseInto, fusePairs, fuse, famsOf, body, drawn, LVK, LINES, lines, duos, blood, canNudge, rushUp, relicOpts, omenOpts, luckOf, givePower, outcome, rerollCost, rerollPower, has, formOf, guest, canMerge, kings, oaths, LV, GIFT, BENCH, CELLS, rnd, ri, pick, weighted, hash, emit, mods, M, dirty, lim, newRun, waves, waveKind, wins, spin, canSpin,
+MM.core = { doubles, arrange, tidy, untidy, hint, spinsLeft, bestGift, allReady, worth, cap, acts, rows, lvl, lastAct, bossOf, nextCols, walk, rest, buy, leave, drawMap, canFuse, fuseCost, fuseInto, fusePairs, fuse, famsOf, body, drawn, LVK, LINES, lines, duos, blood, canNudge, rushUp, relicOpts, omenOpts, luckOf, givePower, outcome, rerollCost, rerollPower, has, formOf, guest, canMerge, kings, oaths, LV, GIFT, BENCH, CELLS, rnd, ri, pick, weighted, hash, emit, mods, M, dirty, lim, newRun, waves, waveKind, wins, spin, canSpin,
   nudge, toggleHold, giftReady, giftChoices, takeGift, arrive, newUnit, fielded, sell, sellValue, move, feed, feedValue, gain, need,
   stats, power, choose, reroll, endWave, openWave, rarK, danger, dangers, CLIMB, THIRD, takeRelic, makeOffer, isTank, isMelee, at, fillReels,
   xpNeed, charge, gainXp, hunterStats, shadeStats, skillOpts, takeSkill, takeShade, palCharge, answer, canAnswer, units };

@@ -20,6 +20,7 @@ const P = u => FORMS[u.f].mul * (1 + .13 * u.lv) * C.rarK(u);
 const slots = run => [...run.board.map((u, i) => u && { z: 'board', i, u }), ...run.bench.map((u, i) => u && { z: 'bench', i, u })].filter(Boolean);
 
 function tidy(run, skill) {
+  if (run.auto) { fuseSome(run, skill); C.tidy(run); return; }
   fuseSome(run, skill);
   const room = () => C.lim.hands(run);
   if (skill === 0) { // Casual: fills the field and merges doubles from the bench.
@@ -42,6 +43,8 @@ function tidy(run, skill) {
   rest.slice(0, 5).forEach((u, i) => run.bench[i] = u);
 }
 function spins(run, skill, keep) {
+  // The All in button at every stop, with Auto on.
+  if (run.auto) { for (let i = 0; i < 60 && C.spinsLeft(run); i++) { C.allReady(run); C.spin(run); tidy(run, skill); } return; }
   for (let i = 0; i < 40; i++) {
     if (C.giftReady(run)) C.takeGift(run, skill ? (slots(run).some(s => C.isTank(s.u.f)) ? C.giftChoices(run)[0] : 'guard') : C.pick(run, FAMS));
     if (skill && run.spins) { const c = goodNudge(run); if (c >= 0 && run.nudges > 0) { C.nudge(run, c); tidy(run, skill); continue; } }
@@ -80,7 +83,7 @@ function shopDo(run, skill) {
   C.leave(run); }
 function pickAnswer(run) { const ok = MM.EVENTS[run.tale].o.map((o, i) => C.canAnswer(run, o) ? i : -1).filter(i => i >= 0); return ok.length ? ok[C.ri(run, ok.length)] : 0; }
 function play(o, skill) {
-  const run = C.newRun({ pal: 'wren', ...o }); let secs = 0, ff = null, f3 = null, dent = 0, fell = 0;
+  const run = C.newRun({ pal: 'wren', ...o }); run.auto = !!o.auto; let secs = 0, ff = null, f3 = null, dent = 0, fell = 0;
   for (let g = 0; g < 900 && run.phase !== 'over'; g++) {
     if (run.phase === 'reward' && run.raise) { const best = skill ? run.raise.findIndex(k => MM.MONS[k].boss) : 0; C.takeShade(run, best < 0 ? (run.raise.findIndex(k => run.shades.some(s => s.k === k)) + 1 || 1) - 1 : best); continue; }
     if (run.phase === 'reward' && run.picks) { C.takeSkill(run, C.ri(run, run.skillOpts.length)); continue; }
@@ -90,13 +93,13 @@ function play(o, skill) {
     if (run.phase === 'reward' && run.tale) { C.answer(run, pickAnswer(run)); continue; }
     if (run.phase === 'reward') { C.choose(run, pickReward(run, skill)); continue; }
     spins(run, skill, skill && run.fights > 1 ? Math.min(100, run.fights * 12) : 0); tidy(run, skill);
-    const b = B.start(run); let n = 0;
-    while (!b.done && n++ < 30 * 240) { if (run.ult >= 100 && (skill ? b.mons.length > 3 || b.mons.some(g => g.boss && g.y > 30) : n % 90 === 0)) B.overdrive(b); if (run.pw >= 100 && (skill ? b.mons.length > 2 : n % 90 === 0)) B.partner(b);
+    const b = B.start(run), sk = skill || run.auto; let n = 0; b.auto = run.auto;
+    while (!b.done && n++ < 30 * 240) { if (run.ult >= 100 && (sk ? b.mons.length > 3 || b.mons.some(g => g.boss && g.y > 30) : n % 90 === 0)) B.overdrive(b); if (run.pw >= 100 && (sk ? b.mons.length > 2 : n % 90 === 0)) B.partner(b);
       // Careful players tap a glowing hero at once. Without a tap the hero does it alone a little later.
-      if (skill && n % 10 === 0 && b.mons.length > 1) for (const u of b.units) if (u.en >= 100 && !u.dead) B.unleash(b, u.id);
+      if (skill && !run.auto && n % 10 === 0 && b.mons.length > 1) for (const u of b.units) if (u.en >= 100 && !u.dead) B.unleash(b, u.id);
       B.step(b); b.fx.length = 0;
       // Rush spins are used at once by careful players and now and then by casual ones.
-      if (run.rushN && !b.done && n % (skill ? 20 : 110) === 0 && b.mons.length) { run.held = []; if (skill) for (const h of goodHolds(run)) C.toggleHold(run, h); const q = C.spin(run); if (q) { B.cast(b, q); tidy(run, skill); B.sync(b); } } }
+      if (run.rushN && !b.done && n % (sk ? run.auto ? 45 : 20 : 110) === 0 && b.mons.length) { run.held = []; if (sk) for (const h of run.auto ? C.hint(run) : goodHolds(run)) C.toggleHold(run, h); const q = C.spin(run); if (q) { B.cast(b, q); tidy(run, skill); B.sync(b); } } }
     secs += b.t; run.ev.length = 0; if (ff == null && run.stats.fused) ff = run.wave; if (f3 == null && (run.stats.fused || slots(run).some(s => FORMS[s.u.f].star > 2))) f3 = run.wave;
     if (b.done?.lost) dent++; if (b.done?.ko) fell++;
     C.endWave(run, b.done || { win: false });
@@ -118,6 +121,8 @@ if (require.main === module) {
   const R = MM.STARTERS, first = R.map(g => g === 'huaxiong' ? 'guanyu' : g), some = ['taishici', 'zhangfei', 'guanyu', 'luxun', 'huatuo', 'simayi'], end = ['huangzhong', 'zhaoyun', 'guanyu', 'zhouyu', 'liubei', 'zhugeliang'];
   const T = { new: [{}, first, 0, 0, [[0,0],[1,0],[2,0],[4,0],[0,1]]], some: [mid, some, 2, 2, [[0,0],[2,0],[4,0],[5,0],[0,1],[2,1],[0,2]]], end: [full, end, 5, 4, [[2,0],[4,1],[0,2],[2,2],[5,0],[5,1],[5,2]]] };
   for (const k in T) { const [ups, tm, plus, rank, at] = T[k], lvl = Object.fromEntries(FAMS.map(f => [f, { new: 1, some: 15, end: 40 }[k]])); for (const [stage, diff] of at) for (const skill of [0, 1]) jobs.push([`${k} s${stage + 1} d${diff} ${skill ? 'careful' : 'casual'}`, { stage, diff, ups, lvl, team: map(tm), lead: tm[2], plus: up(tm, plus), rank }, skill]); }
+  // The helpers at work: All in and Auto at every stop, with careless or careful choices around them.
+  for (const j of jobs.slice()) jobs.push(['auto ' + j[0], { ...j[1], auto: 1 }, j[2]]);
   jobs.push(['rare s1 d0 careful', { stage: 0, diff: 0, ups: {}, team: map(R) }, 1], ['rare s1 d0 casual', { stage: 0, diff: 0, ups: {}, team: map(R) }, 0]);
   // One hero at a time in the same team, so no hero is a trap.
   for (const g of MM.HEROES) jobs.push([`hero ${g} ${MM.GENS[g].rar}`, { stage: 2, diff: 1, ups: mid, rank: 2, lvl: L(15), team: { ...map(some), [MM.GENS[g].fam]: g } }, 1]);

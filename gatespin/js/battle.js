@@ -54,7 +54,7 @@ function preview(run) {
 function start(run) {
   if (run.rs0 == null) run.rs0 = run.rs;
   run.phase = 'battle';
-  const B = { run, rs: seedFor(run), t: 0, units: [], mons: [], shots: [], fx: [], id: 1, lost: 0, ko: 0, kills: 0, done: null, wait: 6, combo: 0, comboT: -9, chain: 0, hits: 0, hitT: -9, hz: 0, zone: null, pops: 0, slowAll: 0 };
+  const B = { run, rs: seedFor(run), t: 0, units: [], mons: [], shots: [], fx: [], id: 1, lost: 0, ko: 0, kills: 0, done: null, wait: 6, auto: false, nx: 0, combo: 0, comboT: -9, chain: 0, hits: 0, hitT: -9, hz: 0, zone: null, pops: 0, slowAll: 0 };
   B.queue = plan(run, B); B.total = B.queue.length; const L = C.lvl(run);
   const P = STAGES[run.stage].pow, X = C.danger(run) - 1 + BASE, [hp, dm] = run.trial ? [growth(L) * P, (1 + (L - 1) * .12) * Math.pow(1.075, L - 1) * Math.pow(1.05, Math.max(0, L - 20)) * P] : risk(X + 1);
   B.hpK = hp * (1 + C.M(run, 'monHp')) * HPK * ({ swarm: .52, giants: 1.9, stampede: .85 }[run.twist] || 1);
@@ -283,8 +283,8 @@ function ultimate(B, gen, k, by, from) {
   const run = B.run, G = GENS[gen], U = G.ult.do, on = foes(B).filter(g => g.y > -6), at = [];
   const star = from ? FORMS[from.f].star : Math.max(1, ...B.units.filter(u => who(u.f) === gen || u.d.par?.includes(gen)).map(u => FORMS[u.f].star));
   k *= 1 + C.M(run, 'spell'); const a = C.hunterStats(run).atk * (.8 + .3 * star) * k, me = { ...strike(B, a), f: gen }, soft = Math.min(1.8, k);
-  const live = () => foes(B).filter(g => g.y > -6), mark = g => at.push([g.x, g.y]);
-  B.fx.push({ t: 'cut', g: gen, by, at, v: G.ult.v, x: from?.x ?? 200, y: from?.y ?? 240 });
+  const all = () => Object.values(run.stats.dmg).reduce((p, q) => p + q, 0), d0 = all(), live = () => foes(B).filter(g => g.y > -6), mark = g => at.push([g.x, g.y]);
+  const cut = { t: 'cut', g: gen, by, at, v: G.ult.v, x: from?.x ?? 200, y: from?.y ?? 240, sum: 0 }; B.fx.push(cut);
   for (const g of on) if (!g.boss) g.shield = 0;
   const burn = g => { if (U.burn && g.hp > 0) { g.burn = Math.max(g.burnT > 0 ? g.burn : 0, a * U.burn); g.burnT = 4; } }, hit = (g, x) => { mark(g); hurtMon(B, g, a * x, me); if (U.exec && g.hp > 0 && !g.boss && g.hp < g.max * U.exec) { B.fx.push({ t: 'exec', x: g.x, y: g.y }); g.hp = 0; die(B, g, me); } };
   if (U.vuln) for (const g of on) { g.vul = Math.max(g.vulT > 0 ? g.vul : 0, U.vuln); g.vulT = 6; }
@@ -308,6 +308,7 @@ function ultimate(B, gen, k, by, from) {
   }
   if (U.wall) run.hp = Math.min(C.lim.wall(run), run.hp + U.wall);
   if (U.heat) { run.heat = Math.min(1.2, run.heat + U.heat); sync(B); }
+  cut.sum = all() - d0;
 }
 function actShade(B, u) {
   if (u.act > 0) u.act -= DT; if (u.hurt > 0) u.hurt -= DT;
@@ -375,7 +376,10 @@ function step(B) {
     if (u.s.regen) u.hp = Math.min(u.max, u.hp + u.max * u.s.regen * DT);
     // Energy for the ultimate. A full hero glows until it is tapped, and lets go by itself after a while.
     if (u.en < 100) { if (foes(B).length) u.en = Math.min(100, u.en + EN * DT * (1 + C.M(run, 'en'))); if (u.en >= 100) { u.rdy = 0; B.fx.push({ t: 'ready', x: u.x, y: u.y, id: u.id }); } }
-    else if ((u.rdy += DT) > B.wait && foes(B).some(g => g.y > 60)) unleash(B, u.id, true);
+    else if ((u.rdy += DT) > (B.auto ? .4 : B.wait) && foes(B).some(g => g.y > 60)) {
+      // With Auto on, heroes let go one after another, and wait a little for a crowd.
+      if (!B.auto) unleash(B, u.id, true); else if (B.t >= B.nx && (u.rdy > 3 || foes(B).filter(g => g.y > 20).length > 2 || foes(B).some(g => g.boss || g.elite))) { B.nx = B.t + 1.1; unleash(B, u.id, true); }
+    }
     if (u.stun > 0) { u.stun -= DT; continue; }
     u.cd -= DT * u.s.spd * (u.boost > 0 ? 1.5 : 1) * (B.slowAll > 0 ? .7 : 1) * (u.lane === flood ? .65 : 1);
     if (u.cd <= 0) { if (actUnit(B, u, us)) { u.cd = 1; u.act = .22; } else u.cd = .1; }

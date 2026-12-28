@@ -23,6 +23,12 @@ Guan Yu finishes the weak. Lu Bu is an army of one. Zhuge Liang freezes half the
 **Fuse two heroes into someone new**
 Two of the same hero make 2 stars. The third star has to be earned, and the rarer the hero, the longer it takes. Then fuse two different heroes with 3 stars. There is a mythic hero for every pair of classes, 15 in all, and they keep the levels and powers of both. Fuse the same one again and it grows stronger for good.
 
+**Busy hands are optional**
+A purse full of coins? All in spins through it in one press, holds the good pairs and merges on the way. Optimise merges every double and fields your best team. Switch on Auto and your army looks after itself, in the fight too. Playing by hand still wins more, so it is there when you want it.
+
+**A UR hero is an event**
+One summon in fifty. The hall goes dark, the card burns, and a legend breaks through. On the field they stand in fire, come down in a pillar of light, and their ultimate strikes twice.
+
 **Pick your road**
 Every campaign is a new map with three acts. Battle, elite, merchant, camp, treasure or a strange encounter: you see where each road leads and how dangerous each fight is, and you decide. Danger climbs by the same step every time, so when you fall you know how far you have to grow. Getting further than before always pays. Nothing hurries you: at every stop you can spin, merge and fuse for as long as you like. A famous general waits at the end of each act. Beat them, take a treasure that changes how you play, and some of them will join you.
 
@@ -36,7 +42,7 @@ Heroes fill with energy as they fight. Tap a glowing one and it fills the screen
 Close the game and your heroes march on, filling a chest for up to 12 hours. Open it, train your classes, and win the next march to make the chest better. Six regions, and an endless road after them. Miss a day and you lose nothing.
 
 **Two rewards, both yours to keep**
-Silver makes your army stronger. Scrolls summon new heroes. You earn both in battle and keep them whether you win or lose. Open scrolls in the summon hall, ten at a time. The chances are on the screen, an SSR or better comes within 10 and a UR within 60, and you can wish for a favourite. Scrolls are never sold for money.
+Silver makes your army stronger. Scrolls summon new heroes. You earn both in battle and keep them whether you win or lose. Open scrolls in the summon hall, ten at a time or all at once, and repeats stack on one pile. The chances are on the screen, an SSR or better comes within 10 and a UR within 60, and you can wish for a favourite. Scrolls are never sold for money.
 
 **What is in the game**
 - 6 campaigns from the Yellow Turban Hills to the Wuzhang Plains, each with its own rule and final boss

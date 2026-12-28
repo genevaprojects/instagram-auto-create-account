@@ -25,7 +25,7 @@ D.hit = (x, y) => {
   for (const z of ['board', 'bench']) for (let i = 0; i < (z === 'board' ? 8 : 5); i++) { const [a, b] = slotXY({ z, i }), dx = Math.abs(x - a), dy = Math.abs(y - (b - (z === 'board' ? 26 : 14))); if (dx > (z === 'board' ? 50 : 40) || dy > (z === 'board' ? 56 : 48)) continue; if (dx + dy < bd) { bd = dx + dy; best = { z, i }; } }
   return best;
 };
-D.clear = () => { parts = []; texts = []; flies = []; rings = []; beams = []; rolls = []; shows = []; fallen = []; bits = []; moves.clear(); ban = null; shake = 0; dim = 0; trail = []; D.hide.clear(); };
+D.clear = () => { tot = null; parts = []; texts = []; flies = []; rings = []; beams = []; rolls = []; shows = []; fallen = []; bits = []; moves.clear(); ban = null; shake = 0; dim = 0; trail = []; D.hide.clear(); };
 
 // ---- effects ----
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -39,11 +39,22 @@ function wrap(s, room) { if (!s) return []; c.font = `700 15px ${FONT}`; if (c.m
 D.banner = (s, sub, big) => { ban = { s, sub, big, t: 0, d: (big ? 1.7 : 1.25) + Math.min(1.2, (sub || '').length * .012) }; };
 D.slam = (s, z = 58, d = 1) => { ban = { s, slam: z, t: 0, d }; };
 // A narrow strip with a face: used when a hero's ultimate does not get the whole screen.
-D.strip = (gen, text, sub) => { ban = { s: text, sub, face: gen, big: 1, t: 0, d: 1.05 }; };
+D.strip = (gen, text, sub, d = 1.05) => { ban = { s: text, sub, face: gen, big: 1, t: 0, d }; };
 const CONF = ['#ffce4a', '#ff7ab8', '#eef1ff', '#5fe3ff', '#9b7bff'];
 D.confetti = n => { for (let i = 0; i < (D.calm ? n / 5 : n); i++) parts.push({ x: rnd(V.L, V.R), y: V.top - rnd(0, 60), vx: rnd(-30, 30), vy: rnd(60, 170), g: 40, r: rnd(3, 6), col: CONF[i % 5], t: 0, d: rnd(1.3, 2.4), k: 'c', a: rnd(0, 6), va: rnd(-9, 9) }); };
 // A hero leaves the reels and lands on its place.
 D.fly = (u, from, at, delay, done) => { D.hide.set(u.id, 1); const [x, y] = slotXY(at); flies.push({ f: u.f, id: u.id, x0: from[0], y0: from[1], x, y, t: -delay, d: D.calm ? .01 : .42, done }); };
+// A hero runs to a new place and leaves a trail in the colour of its rarity. Food for a merge streams into the one who eats it.
+D.glide = (u, from, at) => { D.hide.set(u.id, 1); const [x, y] = slotXY(at); flies.push({ f: u.f, id: u.id, x0: from[0], y0: from[1], x, y, t: 0, d: D.calm ? .01 : .4, run: 1, col: RAR[GENS[FORMS[u.f].gen].rar].col, done: () => { rings.push({ x, y: y + 16, r: 36, t: 0, d: .3, col: '#ffce4a' }); } }); };
+D.soul = (f, from, to) => { if (!D.calm) flies.push({ f, x0: from[0], y0: from[1], x: to[0], y: to[1], t: 0, d: .3, soul: 1, col: RAR[GENS[FORMS[f].gen].rar].col }); };
+// A bar of light runs over the field once the team is set.
+D.sweep = () => { if (!D.calm) shows.push({ v: 'sweep', col: '#ffce4a', top: 0, x: 200, y: 200, at: [], t: 0, d: .55 }); };
+// UR and mythic heroes come down in a pillar of light.
+const lux = f => ['UR', 'M'].includes(GENS[FORMS[f].gen].rar);
+D.lux = lux;
+D.enter = (f, at, delay = 0) => { const G = GENS[FORMS[f].gen], col = RAR[G.rar].col, [x, y] = Array.isArray(at) ? at : slotXY(at); shows.push({ v: 'pillar', col, top: 2, x, y, at: [], t: -delay, d: D.calm ? .4 : 1.05, name: G.name }); };
+// What an ultimate did in all, counted up in big figures.
+D.total = (n, name, col) => { if (n >= 1) tot = { n, name, col, t: 0, d: 1.7 }; };
 D.landed = (x, y, star) => { rings.push({ x, y: y + 14, r: 40, t: 0, d: .35, col: star > 1 ? '#ffce4a' : '#eef1ff' }); burst(x, y + 14, star > 1 ? 18 : 7, star > 1 ? CONF : ['#eef1ff', '#cfe8df'], star > 1 ? 130 : 70); };
 D.glow = (x, y, col = '#ffce4a') => { rings.push({ x, y, r: 60, t: 0, d: .6, col }); burst(x, y, 26, CONF, 150); };
 
@@ -104,8 +115,9 @@ D.fx = f => {
 };
 
 // What an ultimate looks like on the field, once its picture has gone by.
+let tot = null;
 function show(f) {
-  const G = GENS[f.g], S = MM.audio, col = FAM[G.fam].col, top = { SSR: 1, UR: 2, M: 3 }[G.rar] || 0, many = f.at.slice(0, 24); let hit = 6 + top * 4;
+  const G = GENS[f.g], S = MM.audio, col = FAM[G.fam].col, top = { SSR: 1, UR: 3, M: 3 }[G.rar] || 0, many = f.at.slice(0, 24); let hit = 6 + top * 4;
   shows.push({ v: f.v, col, top, x: f.x, y: f.y, at: many, t: 0, d: .75 + top * .2 }); dim = Math.max(dim, .35 + top * .1); S.play('cast', many.length > 4 || top ? 2 : 1);
   many.forEach(([x, y], i) => {
     if (f.v === 'arrows') { beams.push({ x: x + rnd(-90, 90), y: V.top, x2: x, y2: y, d: .26 + i * .035, l: 0, col: i % 2 ? col : '#fff0c9', w: 7 }); burst(x, y, 6, ['#fff0c9', col, '#fff'], 130); }
@@ -116,14 +128,21 @@ function show(f) {
     else if (f.v === 'bolt') burst(x, y, 10, ['#fff6b8', '#fff', col], 160);
     else D.glow(x, y, col);
   });
+  // A UR or mythic ultimate strikes a second time: light falls on every enemy hit, and a wave runs over the whole field.
+  if (top > 2 && !D.calm) { const rc = RAR[G.rar].col; dim = .85; for (let i = 0; i < 3; i++) rings.push({ x: f.x, y: f.y, r: 330 + i * 70, t: -.16 * i, d: .75, col: i === 1 ? '#fff' : rc, w: 14 }); many.slice(0, 10).forEach(([x, y], i) => shows.push({ v: 'pillar', col: rc, top: 1, x, y, at: [], t: -.25 - i * .06, d: .6 })); for (let i = 0; i < 40; i++) parts.push({ x: rnd(V.L, V.R), y: rnd(200, WALL + 20), vx: rnd(-20, 20), vy: rnd(-170, -60), g: -20, r: rnd(2, 5), col: [rc, '#ffce4a', '#fff'][i % 3], t: 0, d: rnd(.8, 1.8), a: 0, va: 0 }); }
   if (f.v === 'quake') hit += 7; if (f.v === 'slash') hit += 4; if (f.v === 'petals' || f.v === 'shield') hit = 3; jolt(hit); if (f.v === 'quake' || f.v === 'fire') S.play('boom'); if (f.v === 'slash') S.play('slash');
   if (f.v === 'petals') for (let i = 0; i < (D.calm ? 8 : 46); i++) parts.push({ x: rnd(V.L, V.R), y: rnd(V.top, 200), vx: rnd(-70, -10), vy: rnd(30, 90), g: 10, r: rnd(3, 6), col: ['#ff9fc4', '#ffd0e0', '#fff'][i % 3], t: 0, d: rnd(1, 2), k: 'c', a: rnd(0, 6), va: rnd(-5, 5) });
 }
 function blob(x, y, r, rgb, a) { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
 function drawShow(q, dt) {
-  q.t += dt; const k = q.t / q.d; if (k >= 1) return; const e = 1 - (1 - k) ** 3, fade = Math.min(1, 3 * (1 - k)), wide = V.R - V.L, big = 1 + q.top * .25;
+  q.t += dt; if (q.t < 0) return; const k = q.t / q.d; if (k >= 1) return; const e = 1 - (1 - k) ** 3, fade = Math.min(1, 3 * (1 - k)), wide = V.R - V.L, big = 1 + q.top * .25;
   c.save(); c.globalCompositeOperation = 'lighter';
-  if (q.v === 'slash') { const y = WALL - 20 - (WALL + 30) * e, R = 250 * big; c.globalAlpha = fade; for (const [o, w, col] of [[0, 52, q.col], [6, 26, q.col], [14, 10, '#fff']]) { c.beginPath(); c.moveTo(200 - R, y + 60 + o); c.quadraticCurveTo(200, y - 90 + o, 200 + R, y + 60 + o); c.quadraticCurveTo(200, y - 90 + o + w * big, 200 - R, y + 60 + o); c.fillStyle = col; c.fill(); } }
+  if (q.v === 'pillar') {
+    if (!q.hit && k > .12) { q.hit = 1; const big = q.top > 1; rings.push({ x: q.x, y: q.y + 16, r: big ? 130 : 60, t: 0, d: .5, col: q.col, w: big ? 10 : 6 }); burst(q.x, q.y + 10, big ? 34 : 8, [q.col, '#ffce4a', '#fff'], big ? 210 : 120, { up: 120, g: 160 }); if (big) { jolt(9); MM.audio.play('bolt'); if (q.name) text(q.x, q.y - 118, q.name, q.col, 27, 1.5); } }
+    const w = (q.top > 1 ? 58 : 26) * Math.min(1, k * 9) * (1 - k) ** .8, g = c.createLinearGradient(q.x - w, 0, q.x + w, 0); g.addColorStop(0, q.col + '00'); g.addColorStop(.3, q.col + 'cc'); g.addColorStop(.5, '#ffffff'); g.addColorStop(.7, q.col + 'cc'); g.addColorStop(1, q.col + '00'); c.globalAlpha = fade; c.fillStyle = g; c.fillRect(q.x - w, V.top, w * 2, q.y + 20 - V.top); c.beginPath(); c.ellipse(q.x, q.y + 19, w * 1.5, w * .5, 0, 0, T); c.fillStyle = q.col + '99'; c.fill();
+  }
+  else if (q.v === 'sweep') { const x = V.L - 90 + (wide + 180) * k, g = c.createLinearGradient(x - 80, 0, x + 80, 0); g.addColorStop(0, 'rgba(255,206,74,0)'); g.addColorStop(.5, 'rgba(255,238,180,.5)'); g.addColorStop(1, 'rgba(255,206,74,0)'); c.fillStyle = g; c.transform(1, 0, -.25, 1, 60, 0); c.fillRect(x - 80, 170, 160, WALL - 160); }
+  else if (q.v === 'slash') { const y = WALL - 20 - (WALL + 30) * e, R = 250 * big; c.globalAlpha = fade; for (const [o, w, col] of [[0, 52, q.col], [6, 26, q.col], [14, 10, '#fff']]) { c.beginPath(); c.moveTo(200 - R, y + 60 + o); c.quadraticCurveTo(200, y - 90 + o, 200 + R, y + 60 + o); c.quadraticCurveTo(200, y - 90 + o + w * big, 200 - R, y + 60 + o); c.fillStyle = col; c.fill(); } }
   else if (q.v === 'fire') { // a wall of flame that rolls up the field
     const front = WALL + 10 - (WALL + 70) * e; for (let row = 6; row >= 0; row--) for (let i = 0; i < 11; i++) { const x = V.L + wide * (i + .5 + (row % 2) * .4 - .2) / 11 + Math.sin(k * 14 + i * 2.3 + row) * 9, y = front + row * 30 + Math.sin(i * 1.9 + k * 10) * 13; if (y > WALL + 12) continue; blob(x, y, (46 - row * 3 + (i * 7 % 13)) * big, row < 1 ? '255,214,110' : row < 3 ? '255,120,24' : '225,36,10', (row < 1 ? .4 : .3 - row * .025) * fade); }
   }
@@ -164,11 +183,23 @@ function drawFallen(q, dt) {
 
 // Slow light rays behind a hero who is ready.
 function rays(x, y, r, t, a) { c.save(); c.translate(x, y); c.rotate(D.calm ? 0 : t * .5); c.fillStyle = `rgba(255,232,150,${a})`; for (let i = 0; i < 9; i++) { c.rotate(T / 9); c.beginPath(); c.moveTo(0, 0); c.lineTo(-r * .11, -r); c.lineTo(r * .11, -r); c.fill(); } c.restore(); }
+// The seal and the fire around a UR or mythic hero. Nobody else has them.
+function aura(z, col, t, id) {
+  c.save(); c.translate(0, 19); c.scale(1, .34); c.rotate(t * .7 + id); c.strokeStyle = col; c.lineWidth = 3.4; c.globalAlpha = .95; c.beginPath(); c.arc(0, 0, z * .37, 0, T); c.stroke(); c.lineWidth = 2; c.globalAlpha = .75;
+  for (let k = 0; k < 2; k++) { c.beginPath(); for (let i = 0; i < 4; i++) { const a = (i + k / 2) * T / 4; c[i ? 'lineTo' : 'moveTo'](Math.cos(a) * z * .37, Math.sin(a) * z * .37); } c.closePath(); c.stroke(); } c.restore();
+  // Soft light behind, and tongues of fire that taper to a point.
+  c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(0, -z * .3, z * .05, 0, -z * .3, z * .58); g.addColorStop(0, col + '88'); g.addColorStop(.55, col + '33'); g.addColorStop(1, col + '00'); c.fillStyle = g; c.beginPath(); c.arc(0, -z * .3, z * .58, 0, T); c.fill();
+  for (let i = 0; i < 5; i++) { const x = (i - 2) * z * .15, w = z * .1, h = z * (.62 + .2 * Math.sin(t * 4 + i * 2.1 + id)) * (1 - Math.abs(i - 2) * .12), lean = Math.sin(t * 3 + i * 1.3) * z * .06, f = c.createLinearGradient(0, 18, 0, 18 - h); f.addColorStop(0, col + '00'); f.addColorStop(.3, col + '66'); f.addColorStop(1, col + '00'); c.fillStyle = f; c.beginPath(); c.moveTo(x - w, 18); c.quadraticCurveTo(x - w * 1.1, 18 - h * .5, x + lean, 18 - h); c.quadraticCurveTo(x + w * 1.1, 18 - h * .5, x + w, 18); c.closePath(); c.fill(); } c.restore();
+}
+function embers(z, col, t, id) {
+  c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 7; i++) { const k = (t * .55 + i * .37 + id * .13) % 1, x = Math.sin(i * 2.4 + id) * z * .32 + Math.sin(t * 2 + i) * 4; c.globalAlpha = Math.sin(k * Math.PI) * .9; c.fillStyle = i % 3 ? col : '#ffe9a8'; c.beginPath(); c.arc(x, 16 - k * z * .92, 3.4 * (1 - k * .6), 0, T); c.fill(); } c.restore();
+}
 function hero(d, x, y, o = {}) {
   const F = FORMS[d.f], z = (o.size || sizeOf(d.f)) * grown(d), dead = o.dead, pw = o.bare || dead ? [] : d.pw || [], R = RAR[GENS[F.gen].rar], full = o.en >= 100 && !dead;
   c.save(); c.translate(x, y);
   // The ground under a hero glows in the colour of its rarity, more with every star.
   if (!dead && !o.bare) { const g = c.createRadialGradient(0, 0, 2, 0, 0, z * .42); g.addColorStop(0, R.col + (F.star > 2 ? 'dd' : F.star > 1 ? '99' : '66')); g.addColorStop(1, R.col + '00'); c.save(); c.translate(0, 18); c.scale(1, .3); c.fillStyle = g; c.beginPath(); c.arc(0, 0, z * .42, 0, T); c.fill(); c.restore(); }
+  const lx = !dead && !o.bare && lux(d.f), tm = D.calm ? 0 : o.t || o.bob || 0; if (lx) aura(z, R.col, tm, d.id || 0);
   pw.forEach((k, i) => { c.globalAlpha = .75; c.lineWidth = 3.2; c.strokeStyle = POWERS[k].col; c.beginPath(); c.ellipse(0, 19, z * .27 + i * 4.5, 8 + i * 1.8, 0, 0, T); c.stroke(); }); c.globalAlpha = 1;
   c.fillStyle = 'rgba(0,0,0,.34)'; c.beginPath(); c.ellipse(0, 19, z * .24, 6.5, 0, 0, T); c.fill();
   // A full hero stands in a pillar of light until it lets go.
@@ -177,19 +208,20 @@ function hero(d, x, y, o = {}) {
   const melee = C.isMelee(d.f), w = o.dt != null && !dead ? swing(move('u' + d.id, o.act || 0, o.dt).a, .36) : 0, bob = o.bob ? Math.sin(o.bob * 3.4 + x) : 0, dx = (o.tx ?? x) - x, dy = (o.ty ?? y) - y, dl = Math.hypot(dx, dy) || 1, go = melee ? Math.min(46, Math.max(0, dl - 34)) * w : -4 * w, left = dx < -6;
   c.save(); c.translate(dx / dl * go, 20 + dy / dl * go); c.rotate(dead ? .28 : bob * .008); c.scale(1 - bob * .008, 1 + bob * .012); c.globalAlpha = dead ? .7 : 1;
   const strike = w > .05 && pose(F.gen, 2, z * .8, left); if (!strike) c.drawImage(A.sprite(dead ? 'dark' : 'hero', dead ? '.' + d.f : d.f, 420), -z / 2, -z * .9, z, z);
+  if (lx && w > .05) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = w; c.translate((left ? -1 : 1) * z * .16, -z * .42); c.rotate((left ? Math.PI : 0) - 1.1 + w * .9); c.beginPath(); c.arc(0, 0, z * .5, -.9, 1.1); c.arc(z * .1, 0, z * .4, 1.1, -.9, true); c.closePath(); c.fillStyle = R.col; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#fff'; c.stroke(); c.restore(); }
   if (o.hurt > 0 && !dead) { c.globalAlpha = Math.min(.55, o.hurt * 4); if (strike) pose(F.gen, 2, z * .8, left, '#fff'); else c.drawImage(A.sprite('white', '.' + d.f, 420), -z / 2, -z * .9, z, z); }
-  c.restore();
+  c.restore(); if (lx) embers(z, R.col, tm, d.id || 0);
   if (o.stun > 0) for (let i = 0; i < 3; i++) star(Math.cos(o.t * 5 + i * 2.1) * 20, -z * .72 + Math.sin(o.t * 5 + i * 2.1) * 5, 5.5, '#eef1ff');
   c.restore();
 }
 // Stars, level, health and energy are drawn after everybody, so nobody covers them.
 function plate(d, x, y, l, prep) {
   const n = FORMS[d.f].star, w = 54, rc = RAR[GENS[FORMS[d.f].gen].rar].col;
-  if (!l?.dead && !(l?.en >= 100)) { for (let i = 0; i < n; i++) star(x + (i - (n - 1) / 2) * 13 - (d.lv ? 13 : 0), y + 12, 6.8, rc); if (d.lv) txt('Lv ' + d.lv, x + n * 6.5 + 8, y + 12, 13, '#ffe9c2', 3.4); (d.pw || []).forEach((k, i) => { c.beginPath(); c.arc(x - 36, y + 8 - i * 12, 5, 0, T); c.fillStyle = POWERS[k].col; c.fill(); c.lineWidth = 2.2; c.strokeStyle = INK; c.stroke(); }); }
+  if (!l?.dead && !(l?.en >= 100 && !D.auto)) { for (let i = 0; i < n; i++) star(x + (i - (n - 1) / 2) * 13 - (d.lv ? 13 : 0), y + 12, 6.8, rc); if (d.lv) txt('Lv ' + d.lv, x + n * 6.5 + 8, y + 12, 13, '#ffe9c2', 3.4); (d.pw || []).forEach((k, i) => { c.beginPath(); c.arc(x - 36, y + 8 - i * 12, 5, 0, T); c.fillStyle = POWERS[k].col; c.fill(); c.lineWidth = 2.2; c.strokeStyle = INK; c.stroke(); }); }
   if (l && !l.dead) {
     bar(x, y + 22, w, l.hp / l.max, l.hp < l.max * .35 ? '#ff8a3c' : '#7bd06a', l.shield / l.max);
     box(x - w / 2 - 1.5, y + 27.5, w + 3, 6, 3, INK); if (l.en > 0) box(x - w / 2, y + 28.5, Math.max(3, w * l.en / 100), 3.5, 1.7, l.en >= 100 ? '#ffe27a' : '#5fc8ff');
-    if (l.en >= 100) { const p = D.calm ? 0 : Math.abs(Math.sin(l.t * 5)) * 4, Y = y + 7 - p * .5; box(x - 25, Y - 12, 50, 24, 9, '#ffce4a', 3); txt('TAP', x, Y + 1, 16, INK, 0); }
+    if (l.en >= 100 && !D.auto) { const p = D.calm ? 0 : Math.abs(Math.sin(l.t * 5)) * 4, Y = y + 7 - p * .5; box(x - 25, Y - 12, 50, 24, 9, '#ffce4a', 3); txt('TAP', x, Y + 1, 16, INK, 0); }
   } else if (prep) steps(x, y + 23, d, 40);
 }
 
@@ -270,7 +302,7 @@ function jar(j, B, t) { const x = j.x, y = j.y + 22, k = Math.min(1, (B.t - j.t)
 
 const same = (p, q) => p && q && p.z === q.z && p.i === q.i;
 D.frame = (run, B, ui, dt, t) => {
-  if (!c || !cv.width) return;
+  if (!c || !cv.width) return; D.auto = !!B?.auto;
   backdrop(STAGES[run.stage]);
   c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(bg, 0, 0);
   if (shake > .3) shake *= Math.pow(.002, dt); else shake = 0;
@@ -313,8 +345,8 @@ D.frame = (run, B, ui, dt, t) => {
   for (const q of bits) { q.t += dt; const e = q.t / q.d; if (e < 1) prop(q.n, q.x, q.y - (q.up ? 30 + 34 * (1 - (1 - e) ** 3) : 0), q.up ? 46 : 62, Math.min(1, 3 * (1 - e))); }
   for (const q of shows) drawShow(q, dt); shows = shows.filter(q => q.t < q.d); fallen = fallen.filter(q => q.t < q.d); bits = bits.filter(q => q.t < q.d);
   for (const b of beams) { b.l += dt; const k = 1 - b.l / b.d; if (k <= 0) continue; c.globalAlpha = k; c.strokeStyle = b.col; c.lineWidth = b.z ? 7 * k + 2 : (b.w || 4) * k + 1; c.lineCap = 'round'; c.beginPath(); c.moveTo(b.x, b.y); if (b.z || b.t === 'arc') { const n = b.z ? 7 : 4; for (let i = 1; i < n; i++) c.lineTo(b.x + (b.x2 - b.x) * i / n + ((i * 37) % 13 - 6) * (b.z ? 2 : 1.2), b.y + (b.y2 - b.y) * i / n); } c.lineTo(b.x2, b.y2); c.stroke(); } c.globalAlpha = 1;
-  for (const r of rings) { r.t += dt; const k = r.t / r.d; if (k >= 1) continue; c.globalAlpha = 1 - k; if (r.train != null) { const y = -80 + 560 * k, x = r.train * 100 + 50; c.globalAlpha = .97; const im = A.sprite('mon', 'conductor', 320); for (const [dx, dy, z] of [[-26, -96, 84], [26, -80, 84], [0, 0, 112]]) { c.fillStyle = 'rgba(214,180,130,.35)'; c.beginPath(); c.ellipse(x + dx, y + dy + z * .34, z * .42, z * .13, 0, 0, T); c.fill(); c.drawImage(im, x + dx - z / 2, y + dy - z / 2, z, z); } } else if (!r.fill) { c.strokeStyle = r.col; c.lineWidth = 6 * (1 - k) + 1; c.beginPath(); c.ellipse(r.x, r.y, r.r * (.3 + .7 * k), r.r * (.3 + .7 * k) * .6, 0, 0, T); c.stroke(); } } c.globalAlpha = 1;
-  for (const f of flies) { f.t += dt; if (f.t < 0) continue; const k = Math.min(1, f.t / f.d), e = 1 - Math.pow(1 - k, 2), x = f.x0 + (f.x - f.x0) * e, y = f.y0 + (f.y - f.y0) * e - Math.sin(k * Math.PI) * 46; hero({ f: f.f, xp: 0 }, x, y, { bare: 1, size: 80 + 50 * k + 20 * Math.sin(k * Math.PI) }); if (k >= 1) { f.end = 1; D.hide.delete(f.id); f.done && f.done(f.x, f.y); } }
+  for (const r of rings) { r.t += dt; if (r.t < 0) continue; const k = r.t / r.d; if (k >= 1) continue; c.globalAlpha = 1 - k; if (r.train != null) { const y = -80 + 560 * k, x = r.train * 100 + 50; c.globalAlpha = .97; const im = A.sprite('mon', 'conductor', 320); for (const [dx, dy, z] of [[-26, -96, 84], [26, -80, 84], [0, 0, 112]]) { c.fillStyle = 'rgba(214,180,130,.35)'; c.beginPath(); c.ellipse(x + dx, y + dy + z * .34, z * .42, z * .13, 0, 0, T); c.fill(); c.drawImage(im, x + dx - z / 2, y + dy - z / 2, z, z); } } else if (!r.fill) { c.strokeStyle = r.col; c.lineWidth = (r.w || 6) * (1 - k) + 1; c.beginPath(); c.ellipse(r.x, r.y, r.r * (.3 + .7 * k), r.r * (.3 + .7 * k) * .6, 0, 0, T); c.stroke(); } } c.globalAlpha = 1;
+  for (const f of flies) { f.t += dt; if (f.t < 0) continue; const k = Math.min(1, f.t / f.d), e = 1 - Math.pow(1 - k, 2), x = f.x0 + (f.x - f.x0) * e, y = f.y0 + (f.y - f.y0) * e - Math.sin(k * Math.PI) * (f.run ? 12 : 46); if ((f.run || f.soul) && parts.length < 400) parts.push({ x: x + rnd(-12, 12), y: y - rnd(0, 60), vx: 0, vy: -20, g: 0, r: rnd(3, 6), col: Math.random() < .3 ? '#fff' : f.col, t: 0, d: .4, a: 0, va: 0 }); if (f.soul) c.globalAlpha = 1 - k * .6; hero({ f: f.f, xp: 0 }, x, y, { bare: 1, size: f.run ? 0 : f.soul ? 110 - 70 * k : 80 + 50 * k + 20 * Math.sin(k * Math.PI) }); c.globalAlpha = 1; if (k >= 1) { f.end = 1; D.hide.delete(f.id); f.done && f.done(f.x, f.y); } }
   for (const p of parts) { p.t += dt; const k = p.t / p.d; if (k >= 1) continue; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt; c.fillStyle = p.col; if (p.k === 'c') { c.save(); c.translate(p.x, p.y); c.rotate(p.a); c.globalAlpha = Math.min(1, 3 * (1 - k)); c.fillRect(-p.r, -p.r * .5, p.r * 2, p.r); c.restore(); } else { c.beginPath(); c.arc(p.x, p.y, p.r * (1 - k * .8), 0, T); c.fill(); } } c.globalAlpha = 1;
   for (const f of texts) { f.t += dt; const k = f.t / f.d; if (k >= 1) continue; c.globalAlpha = Math.min(1, 2.5 * (1 - k)); const hw = f.s.length * f.size * .29; txt(f.s, Math.max(V.L + hw, Math.min(V.R - hw, f.x)), f.y - 26 * k, f.size * (k < .12 ? .7 + k * 3 : 1.05), f.col, 3.4); } c.globalAlpha = 1;
   for (const q of rolls) {
@@ -328,6 +360,7 @@ D.frame = (run, B, ui, dt, t) => {
   parts = parts.filter(p => p.t < p.d); texts = texts.filter(p => p.t < p.d); rings = rings.filter(p => p.t < p.d); beams = beams.filter(p => p.l < p.d); flies = flies.filter(p => !p.end);
 
   if (B) hitCount(B, dt);
+  if (tot) { tot.t += dt; const k = tot.t / tot.d; if (k >= 1) tot = null; else { const i = D.calm ? 1 : Math.min(1, tot.t / .14), n = tot.n * (D.calm ? 1 : Math.min(1, tot.t / .55) ** .6), q = 1 + .9 * (1 - i) ** 2; c.save(); c.globalAlpha = Math.min(1, i * 2, 4 * (1 - k)); c.translate(200, V.L > -40 ? 50 : 40); c.scale(q, q); c.transform(1, -.04, -.14, 1, 0, 0); txt(fmt(n), 2, 3, 46, '#3a0a0c', 12); txt(fmt(n), 0, 0, 46, tot.col, 7); txt(tot.name + ' damage', 0, 29, 16, '#fff', 4.4); c.restore(); } }
   if (ui.drag && held) hero(held, ui.drag.x, ui.drag.y - 10, { size: sizeOf(held.f) * 1.12 });
   // A single shout slams in as big slanted letters, with nothing behind them, so the fight stays in view.
   if (ban?.slam) { ban.t += dt; const k = ban.t / ban.d; if (k >= 1) ban = null; else { const i = D.calm ? 1 : Math.min(1, ban.t / .13), q = 1 + 1.5 * (1 - i) ** 2; c.save(); c.globalAlpha = Math.min(1, i * 2, 5 * (1 - k)); c.translate(200, 150); c.scale(q, q); c.transform(1, -.05, -.16, 1, 0, 0); const z = ban.slam; txt(ban.s, 3, 5, z, '#5a0f0a', z * .24); txt(ban.s, 0, 0, z, '#ffd24a', z * .16); c.restore(); } }
